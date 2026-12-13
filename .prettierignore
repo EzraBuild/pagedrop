@@ -1,0 +1,21 @@
+# Lockfiles
+pnpm-lock.yaml
+package-lock.json
+
+# Prose is not auto-formatted
+*.md
+
+# Build and test output
+build/
+dist/
+.svelte-kit/
+.wrangler/
+.vercel/
+coverage/
+test-results/
+playwright-report/
+.eval-out/
+
+# Static and vendored assets
+apps/web/static/
+testdata/

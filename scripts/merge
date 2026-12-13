@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Merge a PR the project way: wait for every check, squash-merge, clean up.
+# Usage: scripts/merge [pr-number]   (defaults to the current branch's PR)
+set -euo pipefail
+
+pr="${1:-}"
+if [[ -z "$pr" ]]; then
+  pr="$(gh pr view --json number -q .number)"
+fi
+
+if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
+  echo "merge: working tree has uncommitted changes; commit or stash them first." >&2
+  exit 1
+fi
+
+info="$(gh pr view "$pr" --json state,headRefName -q '[.state, .headRefName] | @tsv')"
+state="$(cut -f1 <<<"$info")"
+branch="$(cut -f2 <<<"$info")"
+if [[ "$state" != "OPEN" ]]; then
+  echo "merge: PR #$pr is $state." >&2
+  exit 1
+fi
+if ! gh pr view "$pr" --json body -q .body | grep -qiE '(closes|fixes|resolves) #[0-9]+'; then
+  echo "merge: PR #$pr body has no 'Closes #N' line." >&2
+  exit 1
+fi
+
+# Checks can take a few seconds to register after a push.
+echo "merge: waiting for checks on PR #$pr ($branch)..."
+for _ in $(seq 1 30); do
+  if gh pr checks "$pr" >/dev/null 2>&1 || [[ $? -eq 8 ]]; then
+    break
+  fi
+  sleep 5
+done
+
+# Every check, including a Vercel build if the Vercel app reports one, must pass.
+gh pr checks "$pr" --watch --fail-fast --interval 15
+
+gh pr merge "$pr" --squash --delete-branch
+
+git switch main
+git pull --ff-only
+if git show-ref --verify --quiet "refs/heads/$branch"; then
+  git branch -D "$branch"
+fi
+echo "merge: PR #$pr merged; on main at $(git rev-parse --short HEAD)."
