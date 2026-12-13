@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+
+# Build output
+build/
+dist/
+.svelte-kit/
+.wrangler/
+.vercel/
+.output/
+*.tsbuildinfo
+
+# Tests
+test-results/
+playwright-report/
+blob-report/
+coverage/
+.eval-out/
+
+# Real test photos stay local (large media, may be personal)
+testdata/real/
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+.dev.vars
+*.local
+
+# Generated static assets (copied from node_modules at build time)
+apps/web/static/vendor/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log
