@@ -1,9 +1,19 @@
 /**
- * Everything the phone page does: join the session, take and keep pages.
- * Photos can be taken before the PC is reachable; they wait on the phone.
+ * Everything the phone page does: join the session, take and keep pages, and
+ * serve them to the PC. Photos can be taken before the PC is reachable; they
+ * wait on the phone and go as soon as the direct link is up.
  */
 import { PUBLIC_SIGNAL_URL } from '$app/env/public';
-import { GuestSession, isValidSecret, randomHex, type GuestState } from '@pagedrop/pairing';
+import {
+	GuestSession,
+	Outbox,
+	type OutboxPage,
+	dataChannel,
+	isValidSecret,
+	randomHex,
+	sha256Hex,
+	type GuestState
+} from '@pagedrop/pairing';
 import { deviceIdFor, deviceLabel } from '#lib/device.js';
 import { missingFeatures } from '#lib/support.js';
 import { PhotoError, preparePhoto } from './photo';
@@ -34,10 +44,53 @@ export class PhoneController {
 	error = $state<string | null>(null);
 	/** Storage is blocked: pages live only in this tab's memory. */
 	ephemeral = $state(false);
+	/** The PC asked to shoot this page again. */
+	retakeRequest = $state<string | null>(null);
 
 	session: GuestSession | null = null;
+	/** Test hook: cut the direct link once this many bytes of a full photo went out. */
+	debugDropAt: number | null = null;
+	debugDrops = 0;
 	#store: PhoneStore | null = null;
+	#outbox = new Outbox();
 	#seq = 0;
+
+	constructor() {
+		this.#outbox.on('progress', ({ id, part, sent, size }) => {
+			const p = this.#find(id);
+			if (!p || part !== 'full' || p.status === 'sent') return;
+			p.status = 'sending';
+			p.progress = size ? sent / size : 1;
+			if (this.debugDropAt !== null && sent >= this.debugDropAt && sent < size) {
+				this.debugDropAt = null;
+				this.debugDrops++;
+				this.session?.link?.close();
+			}
+		});
+		this.#outbox.on('confirmed', ({ id, part }) => {
+			const p = this.#find(id);
+			if (!p || part !== 'full') return;
+			p.status = 'sent';
+			p.progress = 1;
+			if (!p.delivered) {
+				p.delivered = true;
+				void this.#persist(this.#stored(p), this.#order());
+			}
+		});
+		this.#outbox.on('mismatch', ({ id }) => {
+			const p = this.#find(id);
+			if (p) {
+				p.status = 'sending';
+				p.progress = 0;
+			}
+		});
+		this.#outbox.on('retake', (id) => {
+			if (this.#find(id)) this.retakeRequest = id;
+		});
+		this.#outbox.on('error', () => {
+			for (const p of this.pages) if (p.status === 'sending') p.status = 'waiting';
+		});
+	}
 
 	/** Capture is possible whenever this phone may still belong to the session. */
 	get canCapture(): boolean {
@@ -60,6 +113,7 @@ export class PhoneController {
 			const stored = await this.#store.load();
 			this.pages = stored.map((p) => this.#toPage(p));
 			this.#seq = stored.reduce((m, p) => Math.max(m, p.seq), 0);
+			for (const p of stored) this.#outbox.add(outboxPage(p));
 		} catch {
 			this.ephemeral = true;
 		}
@@ -70,6 +124,19 @@ export class PhoneController {
 		});
 		this.session = session;
 		session.on('state', (s) => (this.view = s));
+		session.on('link', ({ link, channel }) => {
+			const ch = dataChannel(channel, link.maxMessageSize, {
+				onMessage: (m) => this.#outbox.handle(m),
+				onChunk: () => {}
+			});
+			this.#outbox.attach(ch);
+			channel.addEventListener('close', () => {
+				ch.detach();
+				this.#outbox.detach();
+				for (const p of this.pages) if (p.status === 'sending') p.status = 'waiting';
+			});
+		});
+		exposeDebug(this);
 		await session.start();
 	}
 
@@ -84,6 +151,10 @@ export class PhoneController {
 			this.preparing++;
 			try {
 				const photo = await preparePhoto(file);
+				const [previewSha, fullSha] = await Promise.all([
+					sha256Hex(await photo.preview.arrayBuffer()),
+					sha256Hex(await photo.full.arrayBuffer())
+				]);
 				const stored: StoredPage = {
 					id: randomHex(16),
 					seq: ++this.#seq,
@@ -91,6 +162,8 @@ export class PhoneController {
 					height: photo.height,
 					preview: photo.preview,
 					full: photo.full,
+					previewSha,
+					fullSha,
 					delivered: false,
 					...(replaces ? { replaces } : {})
 				};
@@ -105,10 +178,14 @@ export class PhoneController {
 				if (old) {
 					URL.revokeObjectURL(old.url);
 					this.pages[at] = page;
+					// The PC swaps the page in place when the retake arrives; no "remove" needed.
+					this.#outbox.forget(old.id);
 					await this.#persistRemove(old.id);
 				} else {
 					this.pages.push(page);
 				}
+				this.#outbox.add(outboxPage(stored));
+				if (this.retakeRequest === replaces) this.retakeRequest = null;
 				replaces = undefined;
 			} catch (err) {
 				this.error =
@@ -125,12 +202,18 @@ export class PhoneController {
 		if (!page) return;
 		URL.revokeObjectURL(page.url);
 		this.pages.splice(i, 1);
+		this.#outbox.remove(id);
+		if (this.retakeRequest === id) this.retakeRequest = null;
 		await this.#persistRemove(id);
 	}
 
 	destroy(): void {
 		this.session?.close();
 		for (const p of this.pages) URL.revokeObjectURL(p.url);
+	}
+
+	#find(id: string): PhonePage | undefined {
+		return this.pages.find((p) => p.id === id);
 	}
 
 	#toPage(p: StoredPage): PhonePage {
@@ -140,6 +223,11 @@ export class PhoneController {
 			status: p.delivered ? 'sent' : 'waiting',
 			progress: p.delivered ? 1 : 0
 		};
+	}
+
+	#stored(p: PhonePage): StoredPage {
+		const { url: _u, status: _s, progress: _p, ...rest } = p;
+		return { ...rest };
 	}
 
 	#order(): string[] {
@@ -163,6 +251,39 @@ export class PhoneController {
 			this.ephemeral = true;
 		}
 	}
+}
+
+function outboxPage(p: StoredPage): OutboxPage {
+	return {
+		meta: {
+			id: p.id,
+			seq: p.seq,
+			width: p.width,
+			height: p.height,
+			preview: { size: p.preview.size, sha256: p.previewSha, mime: 'image/jpeg' },
+			full: { size: p.full.size, sha256: p.fullSha, mime: p.full.type || 'image/jpeg' },
+			...(p.replaces ? { replaces: p.replaces } : {})
+		},
+		preview: p.preview,
+		full: p.full
+	};
+}
+
+/**
+ * Test hook, only when localStorage has pagedrop:debug = 1: lets browser
+ * tests cut the direct link to prove transfers resume.
+ */
+function exposeDebug(phone: PhoneController): void {
+	try {
+		if (localStorage.getItem('pagedrop:debug') !== '1') return;
+	} catch {
+		return;
+	}
+	(window as unknown as { __pagedrop: unknown }).__pagedrop = {
+		dropLink: () => phone.session?.link?.close(),
+		dropAfter: (bytes: number) => (phone.debugDropAt = bytes),
+		drops: () => phone.debugDrops
+	};
 }
 
 /**

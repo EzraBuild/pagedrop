@@ -13,6 +13,8 @@ export interface StoredPage {
 	height: number;
 	preview: Blob;
 	full: Blob;
+	previewSha: string;
+	fullSha: string;
 	/** Set when this page replaces an earlier one (retake). */
 	replaces?: string;
 	/** The PC has confirmed the full photo. */
