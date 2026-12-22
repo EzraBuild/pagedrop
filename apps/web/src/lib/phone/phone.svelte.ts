@@ -94,22 +94,22 @@ export class PhoneController {
 					delivered: false,
 					...(replaces ? { replaces } : {})
 				};
+				// Save first, then show: a page on screen is a page that survives a reload.
+				const at = replaces ? this.pages.findIndex((p) => p.id === replaces) : -1;
+				const order = this.#order();
+				if (at >= 0) order[at] = stored.id;
+				else order.push(stored.id);
+				await this.#persist(stored, order);
 				const page = this.#toPage(stored);
-				if (replaces) {
-					const i = this.pages.findIndex((p) => p.id === replaces);
-					const old = i >= 0 ? this.pages[i] : undefined;
-					if (old) {
-						URL.revokeObjectURL(old.url);
-						this.pages[i] = page;
-						await this.#persistRemove(old.id);
-					} else {
-						this.pages.push(page);
-					}
-					replaces = undefined;
+				const old = at >= 0 ? this.pages[at] : undefined;
+				if (old) {
+					URL.revokeObjectURL(old.url);
+					this.pages[at] = page;
+					await this.#persistRemove(old.id);
 				} else {
 					this.pages.push(page);
 				}
-				await this.#persist(stored);
+				replaces = undefined;
 			} catch (err) {
 				this.error =
 					err instanceof PhotoError ? err.message : 'That photo could not be used. Try again.';
@@ -146,10 +146,10 @@ export class PhoneController {
 		return this.pages.map((p) => p.id);
 	}
 
-	async #persist(page: StoredPage): Promise<void> {
+	async #persist(page: StoredPage, order: string[]): Promise<void> {
 		if (this.ephemeral || !this.#store) return;
 		try {
-			await this.#store.put(page, this.#order());
+			await this.#store.put(page, order);
 		} catch {
 			this.ephemeral = true;
 		}
