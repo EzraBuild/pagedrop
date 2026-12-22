@@ -145,6 +145,20 @@
 			</button>
 		{/if}
 
+		{#if phone.retakeRequest}
+			{@const n = phone.pages.findIndex((p) => p.id === phone.retakeRequest) + 1}
+			<div class="request" role="alert">
+				<p>Your PC asked you to retake page {n}.</p>
+				<button
+					class="btn btn-primary"
+					type="button"
+					onclick={() => phone.retakeRequest && retake(phone.retakeRequest)}
+				>
+					Retake page {n}
+				</button>
+			</div>
+		{/if}
+
 		{#if phone.canCapture}
 			<section class="pages" aria-labelledby="pages-title">
 				<div class="pages-head">
@@ -388,6 +402,12 @@
 		height: 72px;
 		background: var(--card);
 		border: 1px dashed var(--line-strong);
+	}
+	.request {
+		display: grid;
+		gap: 10px;
+		padding: 14px;
+		border: 1px solid var(--accent);
 	}
 	.notice {
 		border-left: 2px solid var(--accent);

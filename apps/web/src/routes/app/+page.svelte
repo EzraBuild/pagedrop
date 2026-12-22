@@ -5,9 +5,13 @@
 	import Qr from '#lib/ui/Qr.svelte';
 	import ThemeToggle from '#lib/ui/ThemeToggle.svelte';
 	import { HostController } from '#lib/session/host.svelte.js';
+	import { PagesController } from '#lib/pc/pages.svelte.js';
+	import PageGrid from '#lib/ui/PageGrid.svelte';
 	import { missingFeatures } from '#lib/support.js';
 
 	const host = new HostController();
+	const pages = new PagesController();
+	host.onLink = (link, channel) => pages.attach(link, channel);
 	let missing = $state<string[]>([]);
 	let now = $state(Date.now());
 	let copied = $state(false);
@@ -15,11 +19,12 @@
 	onMount(() => {
 		missing = missingFeatures();
 		if (missing.length) return;
-		void host.init(location.origin);
+		void pages.restore().then(() => host.init(location.origin));
 		const tick = setInterval(() => (now = Date.now()), 1000);
 		return () => {
 			clearInterval(tick);
 			host.destroy();
+			pages.destroy();
 		};
 	});
 
@@ -207,13 +212,34 @@
 
 			<section class="pages" aria-labelledby="pages-title">
 				<Plus pos="tl" /><Plus pos="tr" />
-				<p class="label" id="pages-title">02 · Pages</p>
-				<div class="empty">
-					<p>No pages yet.</p>
-					<p class="muted">
-						Take a photo on your phone and it appears here, straightened and cleaned up.
-					</p>
+				<div class="pages-head">
+					<p class="label" id="pages-title">02 · Pages</p>
+					{#if pages.pages.length}
+						<p class="label" data-testid="pc-page-count">
+							{pages.pages.length}
+							{pages.pages.length === 1 ? 'page' : 'pages'}
+						</p>
+					{/if}
 				</div>
+				{#if pages.pages.length}
+					<PageGrid pages={pages.pages} />
+				{:else}
+					<div class="empty">
+						<p>No pages yet.</p>
+						<p class="muted">
+							Take a photo on your phone and it appears here, straightened and cleaned up.
+						</p>
+					</div>
+				{/if}
+				{#if pages.repairs}
+					<p class="notice">
+						{pages.repairs === 1 ? 'A part' : `${pages.repairs} parts`} arrived damaged and
+						{pages.repairs === 1 ? 'was' : 'were'} sent again.
+					</p>
+				{/if}
+				{#if pages.ephemeral}
+					<p class="notice">This browser blocks storage, so pages are lost if you refresh.</p>
+				{/if}
 			</section>
 		</main>
 	{/if}
@@ -351,6 +377,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: 18px;
+	}
+	.pages-head {
+		display: flex;
+		justify-content: space-between;
 	}
 	.empty {
 		flex: 1;

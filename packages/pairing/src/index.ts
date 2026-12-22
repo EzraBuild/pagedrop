@@ -5,4 +5,6 @@ export * from './room';
 export * from './secure';
 export * from './peer';
 export * from './session';
+export * from './transfer';
+export * from './channel';
 export { Emitter } from './emitter';
