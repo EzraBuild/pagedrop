@@ -1,18 +1,21 @@
 import { randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
+import { pcContext } from './helpers';
 
 type PhoneLab = { sent: { ok: boolean; size: number }[]; connectMs: number | null; path: string };
 type PcLab = { received: { ok: boolean; size: number }[] };
 
 test('pairs two browsers through the QR link and sends photos with matching checksums', async ({
 	browser,
-	browserName
+	browserName,
+	baseURL
 }) => {
 	test.skip(
 		browserName === 'firefox',
 		"Playwright's Firefox build gathers no ICE candidates in CI (Linux and Windows runners; see Mozilla bug 2047344). Desktop Firefox is checked in the real-device run."
 	);
-	const pc = await (await browser.newContext()).newPage();
+	const pcSide = await pcContext(browser, browserName, baseURL);
+	const pc = await pcSide.context.newPage();
 	const phone = await (
 		await browser.newContext({ viewport: { width: 390, height: 844 } })
 	).newPage();
@@ -50,6 +53,7 @@ test('pairs two browsers through the QR link and sends photos with matching chec
 	expect(pcLab.received.map((f) => f.size)).toEqual(files.map((f) => f.buffer.length));
 	expect(pcLab.received.every((f) => f.ok)).toBe(true);
 	expect(errors).toEqual([]);
+	await pcSide.close();
 });
 
 test('phone link without a code explains what to do', async ({ page }) => {
