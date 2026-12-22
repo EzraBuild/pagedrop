@@ -1,0 +1,21 @@
+{
+	"name": "@pagedrop/pairing",
+	"version": "0.0.1",
+	"private": true,
+	"description": "Phone-to-PC pairing: secret in the URL fragment, encrypted signaling, WebRTC data channel.",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./frames": "./src/frames.ts",
+		"./bytes": "./src/bytes.ts"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run"
+	},
+	"devDependencies": {
+		"typescript": "^6.0.3",
+		"vitest": "^5.1.0",
+		"@types/node": "^24"
+	}
+}

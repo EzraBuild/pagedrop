@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 13 December 2026.
+Last updated: 22 December 2026.
 
 ## Positioning (decided 13 Dec 2026)
 
@@ -14,24 +14,32 @@ Six free web tools already do QR-paired phone-to-PC scanning with no app or acco
 ## Done
 
 - Competition check: [COMPETITION.md](COMPETITION.md).
-- Private repo, `v1` milestone, 14 issues in build order.
-- #1 Repo, CI, checks and `scripts/merge` (in review).
+- #1 Repo, CI, checks and `scripts/merge`.
+- #2 Spike: pairing and transfer. Verdict **go**: in CI, every browser pair that can do WebRTC connected in 55–325 ms and moved ten 12 MP-sized photos in 1.8–5.3 s. See [spikes/01-transfer.md](spikes/01-transfer.md).
+
+## In progress
+
+- #3 Spike: edge detection. The TypeScript detector finds 34/36 synthetic pages (94%) against 26/36 for jscanify's method and 23/36 for classic OpenCV, at 6 KB instead of 3.8 MB. Waiting on real photos.
 
 ## Not done
 
-- #2 to #14. See the [v1 milestone](https://github.com/EzraBuild/pagedrop/milestone/1).
+- #3 to #14. See the [v1 milestone](https://github.com/EzraBuild/pagedrop/milestone/1).
 
 ## Risks
 
-- Real phones: I can only test with desktop browser engines (Chromium, Firefox, WebKit). iPhone Safari and Android Chrome need a real-device run.
-- Direct connections on some networks (guest Wi-Fi, mobile data, strict NAT) will fail; the opt-in relay covers that.
+- **Real phones are untested.** I can only run desktop browser engines. iPhone Safari, Android Chrome and desktop Firefox need the real-device run (steps in [spikes/01-transfer.md](spikes/01-transfer.md)).
+- **Firefox can't be tested for direct connections in CI**: Playwright's Firefox build gathers no ICE candidates on GitHub's Linux or Windows runners (Mozilla bug 2047344). Its other tests still run.
+- **Direct connections will fail** on mobile data, guest Wi-Fi and strict NATs (no TURN by design). The opt-in encrypted relay (#11) covers it.
+- **Edge detection on real photos is unmeasured** until the 30 real photos are in.
+- **Development machine**: slow network (around 30 KB/s for large downloads) and slow CPU, so heavy measurements run in CI.
 
 ## What Ezra must do
 
-- Shoot 30 real test photos into `testdata/real/` (kept out of git). Mix: dark and light tables, hard shadows, curled pages, receipts (some long), landscape pages, low light.
-- Later: run the real-device test from iPhone and Android (steps will be in `docs/spikes/01-transfer.md`).
-- Before going public: pick an open-source licence, create a free Cloudflare account for the signaling server, and approve deploys.
+- **Shoot 30 real test photos** into `testdata/real/` (kept out of git), as JPEG (on iPhone: Settings > Camera > Formats > Most Compatible). Mix dark and light tables, hard shadows, curled pages, receipts (some long), landscape pages, low light.
+- **Run the real-device test** from iPhone Safari and Android Chrome to Chrome, Edge and Firefox on the PC: [spikes/01-transfer.md](spikes/01-transfer.md#real-device-test-ezra).
+- **Before going public**: pick an open-source licence, create a free Cloudflare account for the signaling server, and approve deploys.
+- **Reconnect Claude in Chrome** if you want UI checks done in your browser; until then I use Playwright screenshots.
 
 ## Candidates for a shared package with lenso
 
-lenso pairs through a local Python server (aiortc) on the LAN, so no code is shared yet. If lenso ever moves to a browser receiver, Pagedrop's pairing code (QR with a secret in the URL fragment, encrypted signaling, data channel) is the candidate to extract into a shared package.
+lenso pairs through a local Python server (aiortc) on the LAN, so no code is shared yet. If lenso ever moves to a browser receiver, `packages/pairing` (secret in the URL fragment, sealed signaling, reconnecting room client, data-channel link) is the piece to share.

@@ -1,0 +1,16 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "pagedrop-signal",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-01",
+	"observability": { "enabled": false },
+	"durable_objects": {
+		"bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+	"vars": {
+		// Comma-separated page origins allowed to open rooms. "*" allows any origin
+		// (local dev only). Set the real site origin before deploying.
+		"ALLOWED_ORIGINS": "*"
+	}
+}
