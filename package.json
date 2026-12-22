@@ -7,7 +7,7 @@
 		"node": ">=22.17"
 	},
 	"scripts": {
-		"dev": "pnpm --filter @pagedrop/web dev",
+		"dev": "pnpm --parallel --filter @pagedrop/signal --filter @pagedrop/web dev",
 		"build": "pnpm -r build",
 		"typecheck": "pnpm -r --no-bail typecheck",
 		"lint": "eslint .",
@@ -15,7 +15,8 @@
 		"format:check": "prettier --check .",
 		"test": "pnpm -r --no-bail test",
 		"test:e2e": "pnpm --filter @pagedrop/web test:e2e",
-		"check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
+		"check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
+		"dev:lan": "pnpm --parallel --filter @pagedrop/signal --filter @pagedrop/web dev:lan"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",

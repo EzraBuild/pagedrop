@@ -1,0 +1,22 @@
+{
+	"name": "@pagedrop/signal",
+	"version": "0.0.1",
+	"private": true,
+	"description": "Signaling and encrypted relay server: one Durable Object per room, forwards sealed messages, stores nothing.",
+	"type": "module",
+	"scripts": {
+		"dev": "wrangler dev --ip 127.0.0.1 --port 8787",
+		"typecheck": "wrangler types --strict-vars=false && tsc --noEmit",
+		"test": "vitest run",
+		"deploy": "wrangler deploy",
+		"dev:lan": "wrangler dev --ip 127.0.0.1 --port 8787"
+	},
+	"dependencies": {
+		"@pagedrop/pairing": "workspace:*"
+	},
+	"devDependencies": {
+		"typescript": "^6.0.3",
+		"vitest": "^5.1.0",
+		"wrangler": "^4.173.1"
+	}
+}

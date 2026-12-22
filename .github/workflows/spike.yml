@@ -1,0 +1,36 @@
+name: Spike measurements
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['2-spike-*']
+
+permissions:
+  contents: read
+
+jobs:
+  transfer-matrix:
+    name: Transfer matrix (phone engines x PC engines)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install browsers
+        run: pnpm --filter @pagedrop/web exec playwright install --with-deps chromium firefox webkit
+      - name: Run matrix
+        run: pnpm --filter @pagedrop/web test:spike
+      - name: Summary
+        if: always()
+        run: node apps/web/scripts/summarize-transfer.mjs apps/web/.eval-out/transfer-matrix.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: transfer-matrix
+          path: apps/web/.eval-out/transfer-matrix.json
+          retention-days: 30
