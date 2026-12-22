@@ -41,6 +41,8 @@ export const CHANNEL_LABEL = 'pagedrop';
 export class PeerLink extends Emitter<PeerEvents> {
 	readonly pc: RTCPeerConnection;
 	channel: RTCDataChannel | null = null;
+	/** Connection diagnostics: candidate kinds and state changes, no addresses. */
+	readonly log: string[] = [];
 	#opts: PeerLinkOptions;
 	#pendingIce: RTCIceCandidateInit[] = [];
 	#closed = false;
@@ -49,7 +51,11 @@ export class PeerLink extends Emitter<PeerEvents> {
 		super();
 		this.#opts = opts;
 		this.pc = new RTCPeerConnection({ iceServers: opts.iceServers ?? DEFAULT_ICE_SERVERS });
-		this.pc.onicecandidate = (e) => opts.send({ k: 'ice', c: e.candidate?.toJSON() ?? null });
+		this.pc.onicecandidate = (e) => {
+			if (e.candidate) this.log.push(`local ${describeCandidate(e.candidate.candidate)}`);
+			opts.send({ k: 'ice', c: e.candidate?.toJSON() ?? null });
+		};
+		this.pc.oniceconnectionstatechange = () => this.log.push(`ice ${this.pc.iceConnectionState}`);
 		this.pc.onconnectionstatechange = () => {
 			this.emit('state', this.pc.connectionState);
 			if (this.pc.connectionState === 'failed' || this.pc.connectionState === 'closed') {
@@ -89,6 +95,7 @@ export class PeerLink extends Emitter<PeerEvents> {
 				break;
 			case 'ice':
 				if (!msg.c) return;
+				this.log.push(`remote ${describeCandidate(msg.c.candidate ?? '')}`);
 				if (this.pc.remoteDescription) await this.pc.addIceCandidate(msg.c);
 				else this.#pendingIce.push(msg.c);
 				break;
@@ -125,4 +132,14 @@ export class PeerLink extends Emitter<PeerEvents> {
 		this.#closed = true;
 		this.emit('close', undefined);
 	}
+}
+
+/** "host udp ipv4", "srflx udp ipv4", "host udp mdns": the kind of a candidate, without its address. */
+export function describeCandidate(candidate: string): string {
+	const parts = candidate.split(' ');
+	const protocol = parts[2]?.toLowerCase() ?? '?';
+	const address = parts[4] ?? '';
+	const type = parts[parts.indexOf('typ') + 1] ?? '?';
+	const kind = address.endsWith('.local') ? 'mdns' : address.includes(':') ? 'ipv6' : 'ipv4';
+	return `${type} ${protocol} ${kind}`;
 }

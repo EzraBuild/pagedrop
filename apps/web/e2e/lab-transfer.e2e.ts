@@ -20,7 +20,16 @@ test('pairs two browsers through the QR link and sends photos with matching chec
 	expect(url).toMatch(/\/lab\/transfer\/phone#[A-Za-z0-9_-]{22}$/);
 
 	await phone.goto(url!);
-	await expect(phone.getByTestId('connected')).toBeVisible({ timeout: 20_000 });
+	try {
+		await expect(phone.getByTestId('connected')).toBeVisible({ timeout: 20_000 });
+	} catch (err) {
+		// Print what each side saw so a failed direct connection can be diagnosed from CI logs.
+		const ice = (p: typeof pc) =>
+			p.evaluate(() => (window as unknown as { __lab?: { ice?: string[] } }).__lab?.ice ?? []);
+		console.log('PC ICE log:', JSON.stringify(await ice(pc)));
+		console.log('Phone ICE log:', JSON.stringify(await ice(phone)));
+		throw err;
+	}
 
 	const files = [1, 2, 3].map((i) => ({
 		name: `page-${i}.jpg`,

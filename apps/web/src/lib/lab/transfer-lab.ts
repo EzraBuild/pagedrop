@@ -20,6 +20,8 @@ export interface LinkHandlers {
 	onPeerState?: (s: RTCPeerConnectionState) => void;
 	onChannel: (ch: RTCDataChannel, link: PeerLink) => void;
 	onChannelClosed?: () => void;
+	/** A new direct connection attempt started. */
+	onLink?: (link: PeerLink) => void;
 	onError?: (message: string) => void;
 }
 
@@ -48,6 +50,7 @@ export async function startHost(secret: string, h: LinkHandlers): Promise<LabSes
 			phone = from;
 			const l = new PeerLink({ role: 'host', send: (m) => void secure.send(from, m) });
 			link = l;
+			h.onLink?.(l);
 			l.on('state', (s) => h.onPeerState?.(s));
 			l.on('open', (ch) => h.onChannel(ch, l));
 			l.on('close', () => h.onChannelClosed?.());
@@ -85,6 +88,7 @@ export async function startGuest(secret: string, h: LinkHandlers): Promise<LabSe
 			link?.close();
 			const l = new PeerLink({ role: 'guest', send: (m) => void secure.send(from, m) });
 			link = l;
+			h.onLink?.(l);
 			l.on('state', (s) => h.onPeerState?.(s));
 			l.on('open', (ch) => h.onChannel(ch, l));
 			l.on('close', () => h.onChannelClosed?.());

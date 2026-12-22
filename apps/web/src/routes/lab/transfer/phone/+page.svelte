@@ -23,7 +23,8 @@
 		chunk: 0,
 		sent: [] as SentFile[],
 		totalMs: null as number | null,
-		ua: ''
+		ua: '',
+		ice: [] as string[]
 	};
 
 	onMount(() => {
@@ -38,6 +39,7 @@
 		const session = startGuest(secret, {
 			onRoomState: (s) => (roomState = s),
 			onPeerState: (s) => (peerState = s),
+			onLink: (link) => (lab.ice = link.log),
 			onError: (m) => (errors = [...errors, m]),
 			onChannelClosed: () => (channel = null),
 			onChannel: (ch, link) => {

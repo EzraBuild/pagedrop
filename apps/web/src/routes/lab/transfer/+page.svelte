@@ -23,13 +23,20 @@
 		const secret = createSecret();
 		phoneUrl = `${location.origin}/lab/transfer/phone#${secret}`;
 		qr = renderSVG(phoneUrl, { border: 2, ecc: 'L' });
-		const lab = { role: 'pc', received: [] as ReceivedFile[], path: '', phoneUrl };
+		const lab = {
+			role: 'pc',
+			received: [] as ReceivedFile[],
+			path: '',
+			phoneUrl,
+			ice: [] as string[]
+		};
 		(window as unknown as { __lab: typeof lab }).__lab = lab;
 
 		let stop = () => {};
 		const session = startHost(secret, {
 			onRoomState: (s) => (roomState = s),
 			onPeerState: (s) => (peerState = s),
+			onLink: (link) => (lab.ice = link.log),
 			onError: (m) => (errors = [...errors, m]),
 			onChannel: (ch, link) => {
 				void selectedPath(link.pc).then((p) => (path = lab.path = p));
