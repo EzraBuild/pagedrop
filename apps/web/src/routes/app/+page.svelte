@@ -1,0 +1,407 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import Mark from '#lib/ui/Mark.svelte';
+	import Plus from '#lib/ui/Plus.svelte';
+	import Qr from '#lib/ui/Qr.svelte';
+	import ThemeToggle from '#lib/ui/ThemeToggle.svelte';
+	import { HostController } from '#lib/session/host.svelte.js';
+	import { missingFeatures } from '#lib/support.js';
+
+	const host = new HostController();
+	let missing = $state<string[]>([]);
+	let now = $state(Date.now());
+	let copied = $state(false);
+
+	onMount(() => {
+		missing = missingFeatures();
+		if (missing.length) return;
+		void host.init(location.origin);
+		const tick = setInterval(() => (now = Date.now()), 1000);
+		return () => {
+			clearInterval(tick);
+			host.destroy();
+		};
+	});
+
+	const hs = $derived(host.state);
+	const remaining = $derived(
+		hs.s === 'waiting' ? Math.max(0, Math.round((hs.expiresAt - now) / 1000)) : 0
+	);
+	const countdown = $derived(
+		`${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`
+	);
+
+	const status = $derived.by(() => {
+		switch (hs.s) {
+			case 'starting':
+				return { dot: '', text: 'Starting…' };
+			case 'waiting':
+				return { dot: '', text: 'Waiting for your phone' };
+			case 'expired':
+				return { dot: 'bad', text: 'Code expired' };
+			case 'connecting':
+				return { dot: 'warn', text: `Connecting to ${hs.phone.label}…` };
+			case 'connected':
+				return { dot: 'live', text: `Connected to ${hs.phone.label}` };
+			case 'phone-lost':
+				return { dot: 'warn', text: `${hs.phone.label} disconnected` };
+			case 'direct-failed':
+				return { dot: 'bad', text: 'No direct connection' };
+			case 'offline':
+				return { dot: 'bad', text: 'Offline' };
+			case 'error':
+				return { dot: 'bad', text: 'Stopped' };
+		}
+	});
+
+	async function copyLink() {
+		try {
+			await navigator.clipboard.writeText(host.phoneUrl);
+			copied = true;
+			setTimeout(() => (copied = false), 2000);
+		} catch {
+			copied = false;
+		}
+	}
+</script>
+
+<svelte:head>
+	<title>Pagedrop</title>
+	<meta name="robots" content="noindex" />
+</svelte:head>
+
+<div class="shell">
+	<header class="top">
+		<Mark />
+		<div class="top-right">
+			<span class="pill"><span class="dot live"></span>Direct · end-to-end encrypted</span>
+			<ThemeToggle />
+		</div>
+	</header>
+
+	{#if missing.length}
+		<main class="unsupported">
+			<Plus pos="tl" /><Plus pos="tr" />
+			<p class="label">Unsupported browser</p>
+			<h1>
+				This browser can't run Pagedrop. <span class="dim">
+					Try Chrome, Edge, Firefox or Safari.
+				</span>
+			</h1>
+			<p class="muted">Missing: {missing.join(', ')}.</p>
+		</main>
+	{:else}
+		<main class="grid">
+			<section class="pair" aria-labelledby="pair-title">
+				<Plus pos="tl" /><Plus pos="tr" />
+				<p class="label">01 · Pair your phone</p>
+				<h1 id="pair-title">Scan with your phone. <span class="dim">The pages land here.</span></h1>
+
+				<p class="status" role="status" aria-live="polite" data-testid="host-status">
+					<span class="dot {status.dot}"></span>{status.text}
+				</p>
+
+				{#if hs.s === 'starting'}
+					<div class="qr-slot skeleton" aria-hidden="true"></div>
+				{:else if hs.s === 'waiting'}
+					<div class="qr-slot">
+						<Qr text={host.phoneUrl} label="QR code that opens Pagedrop on your phone" />
+					</div>
+					<ol class="steps">
+						<li>
+							<span class="n mono">01</span>Open your phone's camera and point it at the code.
+						</li>
+						<li>
+							<span class="n mono">02</span>Tap the link. Pagedrop opens in the browser, nothing to
+							install.
+						</li>
+						<li><span class="n mono">03</span>Take photos. Each page appears here in seconds.</li>
+					</ol>
+					<div class="row">
+						<span class="mono muted" data-testid="countdown">Code expires in {countdown}</span>
+						<button class="btn" type="button" onclick={() => void host.newCode()}>New code</button>
+					</div>
+					<details class="fallback">
+						<summary>Can't scan the code?</summary>
+						<p class="muted">Open this link on your phone:</p>
+						<div class="copy">
+							<input
+								class="mono"
+								readonly
+								value={host.phoneUrl}
+								aria-label="Link for your phone"
+								data-testid="phone-url"
+							/>
+							<button class="btn" type="button" onclick={copyLink}>
+								{copied ? 'Copied' : 'Copy'}
+							</button>
+						</div>
+					</details>
+				{:else if hs.s === 'expired'}
+					<div class="qr-slot expired">
+						<p>This code expired.</p>
+						<button class="btn btn-primary" type="button" onclick={() => void host.newCode()}>
+							Show a new code
+						</button>
+					</div>
+				{:else if hs.s === 'connecting'}
+					<p class="muted">Setting up a direct, encrypted link between your phone and this PC.</p>
+				{:else if hs.s === 'connected'}
+					<p class="muted">
+						Your phone and this PC are linked directly. Pages travel between them and nowhere else.
+					</p>
+					<div class="row">
+						<button class="btn" type="button" onclick={() => void host.endSession()}>
+							Disconnect phone
+						</button>
+					</div>
+				{:else if hs.s === 'phone-lost'}
+					<p class="muted">
+						Waiting for it to come back. If it doesn't, open Pagedrop on your phone again: the same
+						tab, or scan the code again.
+					</p>
+					<div class="row">
+						<button class="btn" type="button" onclick={() => void host.endSession()}>
+							Start over with a new code
+						</button>
+					</div>
+				{:else if hs.s === 'direct-failed'}
+					<p class="muted">
+						Your phone and this PC can't reach each other directly. This happens on mobile data,
+						guest Wi-Fi and some office networks. Put both on the same Wi-Fi, then try again.
+					</p>
+					<div class="row">
+						<button class="btn btn-primary" type="button" onclick={() => host.retryDirect()}>
+							Try again
+						</button>
+					</div>
+				{:else if hs.s === 'offline'}
+					<p class="muted">
+						Can't reach the pairing server. Check this PC's internet connection; Pagedrop keeps
+						trying.
+					</p>
+				{:else if hs.s === 'error'}
+					{#if hs.reason === 'other-tab'}
+						<p class="muted">
+							Pagedrop is open in another tab. Use that tab, or start here instead.
+						</p>
+					{:else}
+						<p class="muted">The pairing session stopped ({hs.reason}).</p>
+					{/if}
+					<div class="row">
+						<button class="btn btn-primary" type="button" onclick={() => void host.newCode()}>
+							Start here with a new code
+						</button>
+					</div>
+				{/if}
+
+				{#if host.notice}
+					<p class="notice" role="alert">{host.notice}</p>
+				{/if}
+				{#if host.ephemeral}
+					<p class="notice">
+						This browser blocks storage, so refreshing the page starts a new session.
+					</p>
+				{/if}
+			</section>
+
+			<section class="pages" aria-labelledby="pages-title">
+				<Plus pos="tl" /><Plus pos="tr" />
+				<p class="label" id="pages-title">02 · Pages</p>
+				<div class="empty">
+					<p>No pages yet.</p>
+					<p class="muted">
+						Take a photo on your phone and it appears here, straightened and cleaned up.
+					</p>
+				</div>
+			</section>
+		</main>
+	{/if}
+
+	<footer class="foot mono">
+		Photos go straight from your phone to this PC. The code holds the key; the pairing server never
+		sees it.
+	</footer>
+</div>
+
+<style>
+	.shell {
+		max-width: 1240px;
+		margin: 0 auto;
+		min-height: 100dvh;
+		border-left: 1px solid var(--line);
+		border-right: 1px solid var(--line);
+		display: flex;
+		flex-direction: column;
+	}
+	.top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		padding: 14px 24px;
+		border-bottom: 1px solid var(--line);
+	}
+	.top-right {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+	.grid {
+		display: grid;
+		grid-template-columns: minmax(340px, 440px) 1fr;
+		flex: 1;
+	}
+	section {
+		position: relative;
+		padding: 32px;
+		border-bottom: 1px solid var(--line);
+	}
+	.pair {
+		border-right: 1px solid var(--line);
+		display: flex;
+		flex-direction: column;
+		gap: 18px;
+	}
+	h1 {
+		font-size: 30px;
+	}
+	.status {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		font-family: var(--font-mono);
+		font-size: 13px;
+	}
+	.qr-slot {
+		width: 100%;
+		max-width: 280px;
+		aspect-ratio: 1;
+		margin: 8px 0 4px 8px;
+	}
+	.skeleton {
+		background: var(--card);
+		border: 1px solid var(--line);
+	}
+	.expired {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		justify-content: center;
+		gap: 16px;
+		padding: 24px;
+		border: 1px dashed var(--line-strong);
+	}
+	.steps {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		display: grid;
+		gap: 8px;
+	}
+	.steps li {
+		display: flex;
+		gap: 12px;
+	}
+	.n {
+		color: var(--subtle);
+		font-size: 13px;
+		padding-top: 1px;
+	}
+	.row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 12px;
+	}
+	.row .mono {
+		font-size: 13px;
+	}
+	.fallback summary {
+		cursor: pointer;
+		color: var(--muted);
+		font-size: 14px;
+	}
+	.fallback p {
+		margin: 10px 0 8px;
+		font-size: 14px;
+	}
+	.copy {
+		display: flex;
+		gap: 8px;
+	}
+	.copy input {
+		flex: 1;
+		min-width: 0;
+		height: 44px;
+		padding: 0 10px;
+		border: 1px solid var(--line-strong);
+		background: var(--card);
+		color: var(--fg);
+		font-size: 12px;
+	}
+	.notice {
+		border-left: 2px solid var(--accent);
+		padding: 6px 12px;
+		font-size: 14px;
+		color: var(--muted);
+	}
+	.pages {
+		display: flex;
+		flex-direction: column;
+		gap: 18px;
+	}
+	.empty {
+		flex: 1;
+		min-height: 320px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		text-align: center;
+		border: 1px dashed var(--line);
+		background-image:
+			linear-gradient(var(--line) 1px, transparent 1px),
+			linear-gradient(90deg, var(--line) 1px, transparent 1px);
+		background-size: 48px 48px;
+		background-position: -1px -1px;
+	}
+	.empty p:first-child {
+		font-weight: 500;
+	}
+	.unsupported {
+		position: relative;
+		padding: 64px 32px;
+		display: grid;
+		gap: 16px;
+		border-bottom: 1px solid var(--line);
+	}
+	.unsupported h1 {
+		font-size: 36px;
+		max-width: 720px;
+	}
+	.foot {
+		padding: 16px 24px;
+		font-size: 12px;
+		color: var(--subtle);
+	}
+	@media (max-width: 820px) {
+		.grid {
+			grid-template-columns: 1fr;
+		}
+		.pair {
+			border-right: 0;
+		}
+		section {
+			padding: 24px 20px;
+		}
+		.top {
+			padding: 12px 16px;
+		}
+		.top-right .pill {
+			display: none;
+		}
+	}
+</style>

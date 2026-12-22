@@ -61,6 +61,12 @@ export default defineConfig({
 		},
 		{ name: 'webkit', use: { ...devices['Desktop Safari'], launchOptions: launchOptions.webkit } },
 		// Heavy measurement runs (pnpm test:spike); not part of CI.
-		{ name: 'spike', testMatch: '**/*.spike.ts' }
+		{ name: 'spike', testMatch: '**/*.spike.ts' },
+		// Review screenshots (pnpm shots) saved to docs/screenshots; not part of CI.
+		{
+			name: 'shots',
+			testMatch: '**/*.shots.ts',
+			use: { ...devices['Desktop Chrome'], launchOptions: launchOptions.chromium }
+		}
 	]
 });
