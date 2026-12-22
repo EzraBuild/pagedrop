@@ -1,0 +1,22 @@
+{
+	"name": "@pagedrop/scan",
+	"version": "0.0.1",
+	"private": true,
+	"description": "Page detection, perspective correction and scan clean-up in plain TypeScript. Runs in Web Workers and Node.",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run",
+		"eval": "vitest run --config vitest.eval.config.ts"
+	},
+	"devDependencies": {
+		"@techstark/opencv-js": "5.0.0-release.1",
+		"@types/node": "^24",
+		"jpeg-js": "^0.4.4",
+		"typescript": "^6.0.3",
+		"vitest": "^5.1.0"
+	}
+}
