@@ -11,7 +11,19 @@ const SIGNAL_PORT = 8787;
  */
 export const launchOptions = {
 	chromium: { args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] },
-	firefox: { firefoxUserPrefs: { 'media.peerconnection.ice.obfuscate_host_addresses': false } },
+	firefox: {
+		firefoxUserPrefs: {
+			'media.peerconnection.ice.obfuscate_host_addresses': false,
+			// Playwright's Firefox build gathers no ICE candidates by default in CI. Allow
+			// host and loopback candidates and don't tie WebRTC to a proxy.
+			'media.peerconnection.ice.no_host': false,
+			'media.peerconnection.ice.default_address_only': false,
+			'media.peerconnection.ice.loopback': true,
+			'media.peerconnection.ice.proxy_only': false,
+			'media.peerconnection.ice.proxy_only_if_behind_proxy': false,
+			'media.peerconnection.ice.relay_only': false
+		}
+	},
 	webkit: {}
 };
 

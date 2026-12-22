@@ -136,6 +136,7 @@ export class PeerLink extends Emitter<PeerEvents> {
 
 /** "host udp ipv4", "srflx udp ipv4", "host udp mdns": the kind of a candidate, without its address. */
 export function describeCandidate(candidate: string): string {
+	if (!candidate) return 'end-of-candidates';
 	const parts = candidate.split(' ');
 	const protocol = parts[2]?.toLowerCase() ?? '?';
 	const address = parts[4] ?? '';
