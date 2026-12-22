@@ -16,7 +16,8 @@
 		"test": "vitest run",
 		"test:e2e": "playwright test --project=chromium --project=firefox --project=webkit",
 		"test:spike": "playwright test --project=spike",
-		"dev:lan": "vite dev --mode lan --host 0.0.0.0"
+		"dev:lan": "vite dev --mode lan --host 0.0.0.0",
+		"shots": "playwright test --project=shots"
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.65.1",
