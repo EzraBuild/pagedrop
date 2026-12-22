@@ -18,11 +18,12 @@ Six free web tools already do QR-paired phone-to-PC scanning with no app or acco
 - #2 Spike: pairing and transfer. Verdict **go**: in CI, every browser pair that can do WebRTC connected in 55–325 ms and moved ten 12 MP-sized photos in 1.8–5.3 s. See [spikes/01-transfer.md](spikes/01-transfer.md).
 
 - #3 Spike: edge detection. Verdict: **own TypeScript detector, no OpenCV.js.** It finds 34/36 synthetic pages (94%) against 26/36 for jscanify's method and 23/36 for classic OpenCV, at 6 KB gzipped instead of 3.8 MB, and recovers the page's real proportions within 1%. See [spikes/02-edges.md](spikes/02-edges.md). The real-photo score is still pending.
-- #4 Pairing (in review): `/app` shows a QR code; the phone opens `/p`, which takes the code out of the address bar. One phone per session (others are turned away), codes expire after 10 minutes, a PC refresh keeps the session. Every state has its own screen; screenshots in [screenshots/](screenshots/).
+- #4 Pairing: `/app` shows a QR code; the phone opens `/p`, which takes the code out of the address bar. One phone per session (others are turned away), codes expire after 10 minutes, a PC refresh keeps the session. Every state has its own screen; screenshots in [screenshots/](screenshots/).
+- #5 Phone capture (in review): native camera (full resolution, no permission prompt) or photo library; JPEGs sent untouched, HEIC and very large photos converted on the phone; retake, delete, page counter; pages kept on the phone until the PC has them. Capture works before the PC connects.
 
 ## Not done
 
-- #5 to #14. See the [v1 milestone](https://github.com/EzraBuild/pagedrop/milestone/1).
+- #6 to #14. See the [v1 milestone](https://github.com/EzraBuild/pagedrop/milestone/1).
 
 ## Risks
 

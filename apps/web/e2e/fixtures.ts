@@ -1,0 +1,82 @@
+import jpeg from 'jpeg-js';
+import { renderSynthetic, syntheticSet } from '@pagedrop/scan';
+
+export interface TestPhoto {
+	name: string;
+	mimeType: string;
+	buffer: Buffer;
+}
+
+const cache = new Map<string, TestPhoto>();
+
+/** A synthetic photo of a page (from the scan test set), as a real JPEG. */
+export function pagePhoto(index: number, size = { width: 1200, height: 900 }): TestPhoto {
+	const key = `${index}:${size.width}x${size.height}`;
+	const hit = cache.get(key);
+	if (hit) return hit;
+	const spec = syntheticSet()[index % 36]!;
+	const { image } = renderSynthetic({ ...spec, ...size, blur: 0 });
+	const data = jpeg.encode({ ...image, data: Buffer.from(image.data.buffer) }, 85).data;
+	const photo = { name: `IMG_${1000 + index}.jpg`, mimeType: 'image/jpeg', buffer: data };
+	cache.set(key, photo);
+	return photo;
+}
+
+/** A small valid PNG (solid grey, 400 x 300), to exercise the re-encode path. */
+export function pngPhoto(): TestPhoto {
+	// 1x1 grey PNG scaled up is too small (< 200 px); build an uncompressed 400x300 PNG.
+	return { name: 'scan.png', mimeType: 'image/png', buffer: makePng(400, 300) };
+}
+
+function makePng(w: number, h: number): Buffer {
+	const crcTable = new Uint32Array(256).map((_, n) => {
+		let c = n;
+		for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+		return c >>> 0;
+	});
+	const crc = (buf: Buffer) => {
+		let c = 0xffffffff;
+		for (const b of buf) c = crcTable[(c ^ b) & 0xff]! ^ (c >>> 8);
+		return (c ^ 0xffffffff) >>> 0;
+	};
+	const chunk = (type: string, data: Buffer) => {
+		const len = Buffer.alloc(4);
+		len.writeUInt32BE(data.length);
+		const td = Buffer.concat([Buffer.from(type), data]);
+		const c = Buffer.alloc(4);
+		c.writeUInt32BE(crc(td));
+		return Buffer.concat([len, td, c]);
+	};
+	const ihdr = Buffer.alloc(13);
+	ihdr.writeUInt32BE(w, 0);
+	ihdr.writeUInt32BE(h, 4);
+	ihdr[8] = 8; // bit depth
+	ihdr[9] = 0; // greyscale
+	// Raw scanlines: filter byte 0 + w grey pixels, stored in uncompressed deflate blocks.
+	const raw = Buffer.alloc((w + 1) * h, 180);
+	for (let y = 0; y < h; y++) raw[y * (w + 1)] = 0;
+	const blocks: Buffer[] = [];
+	for (let i = 0; i < raw.length; i += 65535) {
+		const part = raw.subarray(i, i + 65535);
+		const head = Buffer.alloc(5);
+		head[0] = i + 65535 >= raw.length ? 1 : 0;
+		head.writeUInt16LE(part.length, 1);
+		head.writeUInt16LE(~part.length & 0xffff, 3);
+		blocks.push(head, part);
+	}
+	let a = 1;
+	let b = 0;
+	for (const byte of raw) {
+		a = (a + byte) % 65521;
+		b = (b + a) % 65521;
+	}
+	const adler = Buffer.alloc(4);
+	adler.writeUInt32BE(((b << 16) | a) >>> 0);
+	const idat = Buffer.concat([Buffer.from([0x78, 0x01]), ...blocks, adler]);
+	return Buffer.concat([
+		Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+		chunk('IHDR', ihdr),
+		chunk('IDAT', idat),
+		chunk('IEND', Buffer.alloc(0))
+	]);
+}
