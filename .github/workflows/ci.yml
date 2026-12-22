@@ -50,13 +50,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Install browsers
         run: pnpm --filter @pagedrop/web exec playwright install --with-deps chromium firefox webkit
-      - name: Give the runner an IPv6 default route
-        # Firefox gathers no ICE candidates on Linux hosts without one (Mozilla bug 2047344).
-        run: |
-          sudo sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0
-          sudo ip -6 addr add fd00:5ca7::1/64 dev eth0 || true
-          sudo ip -6 route add default via fd00:5ca7::2 dev eth0 metric 4096 || true
-          ip -6 route
       - name: Browser tests
         run: pnpm test:e2e
       - name: Upload report
@@ -64,5 +57,31 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7
+
+  e2e-firefox-windows:
+    name: Browser tests (Firefox, Windows)
+    # Firefox gathers no ICE candidates on Linux runners (Mozilla bug 2047344),
+    # so its direct-connection tests run here. Firefox on Windows is a v1 target.
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Firefox
+        run: pnpm --filter @pagedrop/web exec playwright install firefox
+      - name: Browser tests
+        run: pnpm --filter @pagedrop/web exec playwright test --project=firefox
+      - name: Upload report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-firefox-windows
           path: apps/web/playwright-report
           retention-days: 7

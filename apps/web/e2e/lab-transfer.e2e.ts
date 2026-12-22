@@ -5,8 +5,13 @@ type PhoneLab = { sent: { ok: boolean; size: number }[]; connectMs: number | nul
 type PcLab = { received: { ok: boolean; size: number }[] };
 
 test('pairs two browsers through the QR link and sends photos with matching checksums', async ({
-	browser
+	browser,
+	browserName
 }) => {
+	test.skip(
+		browserName === 'firefox' && process.platform === 'linux',
+		'Firefox gathers no ICE candidates on Linux hosts without an IPv6 default route (Mozilla bug 2047344); covered by the Windows job.'
+	);
 	const pc = await (await browser.newContext()).newPage();
 	const phone = await (
 		await browser.newContext({ viewport: { width: 390, height: 844 } })

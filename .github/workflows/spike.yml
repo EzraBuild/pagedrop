@@ -10,8 +10,12 @@ permissions:
 
 jobs:
   transfer-matrix:
-    name: Transfer matrix (phone engines x PC engines)
-    runs-on: ubuntu-latest
+    name: Transfer matrix on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -23,21 +27,16 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Install browsers
         run: pnpm --filter @pagedrop/web exec playwright install --with-deps chromium firefox webkit
-      - name: Give the runner an IPv6 default route
-        # Firefox gathers no ICE candidates on Linux hosts without one (Mozilla bug 2047344).
-        run: |
-          sudo sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0
-          sudo ip -6 addr add fd00:5ca7::1/64 dev eth0 || true
-          sudo ip -6 route add default via fd00:5ca7::2 dev eth0 metric 4096 || true
-          ip -6 route
+        shell: bash
       - name: Run matrix
         run: pnpm --filter @pagedrop/web test:spike
       - name: Summary
         if: always()
+        shell: bash
         run: node apps/web/scripts/summarize-transfer.mjs apps/web/.eval-out/transfer-matrix.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: transfer-matrix
+          name: transfer-matrix-${{ matrix.os }}
           path: apps/web/.eval-out/transfer-matrix.json
           retention-days: 30
