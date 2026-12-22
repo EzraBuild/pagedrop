@@ -36,3 +36,20 @@ export const kv = {
 	set: (key: string, value: unknown) => run<void>('readwrite', (s) => s.put(value, key)),
 	del: (key: string) => run<void>('readwrite', (s) => s.delete(key))
 };
+
+/**
+ * Blobs as plain data for IndexedDB. Safari's Private Browsing refuses to
+ * store Blob objects in IndexedDB, but ArrayBuffers work everywhere.
+ */
+export interface StoredBlob {
+	type: string;
+	data: ArrayBuffer;
+}
+
+export async function toStored(blob: Blob): Promise<StoredBlob> {
+	return { type: blob.type, data: await blob.arrayBuffer() };
+}
+
+export function fromStored(s: StoredBlob): Blob {
+	return new Blob([s.data], { type: s.type });
+}
