@@ -23,6 +23,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Install browsers
         run: pnpm --filter @pagedrop/web exec playwright install --with-deps chromium firefox webkit
+      - name: Give the runner an IPv6 default route
+        # Firefox gathers no ICE candidates on Linux hosts without one (Mozilla bug 2047344).
+        run: |
+          sudo sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0
+          sudo ip -6 addr add fd00:5ca7::1/64 dev eth0 || true
+          sudo ip -6 route add default via fd00:5ca7::2 dev eth0 metric 4096 || true
+          ip -6 route
       - name: Run matrix
         run: pnpm --filter @pagedrop/web test:spike
       - name: Summary
