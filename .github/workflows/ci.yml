@@ -59,29 +59,3 @@ jobs:
           name: playwright-report
           path: apps/web/playwright-report
           retention-days: 7
-
-  e2e-firefox-windows:
-    name: Browser tests (Firefox, Windows)
-    # Firefox gathers no ICE candidates on Linux runners (Mozilla bug 2047344),
-    # so its direct-connection tests run here. Firefox on Windows is a v1 target.
-    runs-on: windows-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Install Firefox
-        run: pnpm --filter @pagedrop/web exec playwright install firefox
-      - name: Browser tests
-        run: pnpm --filter @pagedrop/web exec playwright test --project=firefox
-      - name: Upload report
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-report-firefox-windows
-          path: apps/web/playwright-report
-          retention-days: 7

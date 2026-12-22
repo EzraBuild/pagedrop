@@ -9,8 +9,8 @@ test('pairs two browsers through the QR link and sends photos with matching chec
 	browserName
 }) => {
 	test.skip(
-		browserName === 'firefox' && process.platform === 'linux',
-		'Firefox gathers no ICE candidates on Linux hosts without an IPv6 default route (Mozilla bug 2047344); covered by the Windows job.'
+		browserName === 'firefox',
+		"Playwright's Firefox build gathers no ICE candidates in CI (Linux and Windows runners; see Mozilla bug 2047344). Desktop Firefox is checked in the real-device run."
 	);
 	const pc = await (await browser.newContext()).newPage();
 	const phone = await (

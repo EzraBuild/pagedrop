@@ -26,11 +26,13 @@ for (const [k, rs] of groups) {
 	const total = median(ok.map((r) => r.totalMs));
 	const bytes = median(ok.map((r) => r.totalBytes));
 	const perFile = median(ok.flatMap((r) => r.perFileMs ?? []));
-	const errors = rs
-		.filter((r) => !r.ok)
-		.map((r) => r.error ?? 'checksum')
-		.join('; ');
+	// Strip terminal colour codes and repeats from Playwright's error text.
+	// eslint-disable-next-line no-control-regex
+	const clean = (e) => e.replace(/\u001b\[[0-9;]*m/g, '').replace(/^Error: /, '');
+	const errors = [
+		...new Set(rs.filter((r) => !r.ok).map((r) => clean(r.error ?? 'checksum mismatch')))
+	].join('; ');
 	console.log(
-		`| ${k} | ${ok.length}/${rs.length}${errors ? ` (${errors.slice(0, 80)})` : ''} | ${median(ok.map((r) => r.connectMs))} ms | ${ok[0]?.path ?? '–'} | ${ok[0]?.chunk ? ok[0].chunk / 1024 + ' KiB' : '–'} | ${total} ms | ${Number.isFinite(total) ? (bytes / 1e6 / (total / 1000)).toFixed(1) + ' MB/s' : '–'} | ${perFile} ms |`
+		`| ${k} | ${ok.length}/${rs.length}${errors ? ` (${errors.slice(0, 60)})` : ''} | ${ok.length ? median(ok.map((r) => r.connectMs)) + ' ms' : '–'} | ${ok[0]?.path ?? '–'} | ${ok[0]?.chunk ? ok[0].chunk / 1024 + ' KiB' : '–'} | ${Number.isFinite(total) ? total + ' ms' : '–'} | ${Number.isFinite(total) ? (bytes / 1e6 / (total / 1000)).toFixed(1) + ' MB/s' : '–'} | ${Number.isFinite(perFile) ? perFile + ' ms' : '–'} |`
 	);
 }
