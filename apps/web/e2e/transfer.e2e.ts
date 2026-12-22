@@ -30,7 +30,7 @@ async function pair(browser: Browser, browserName: string, baseURL: string | und
 }
 
 const pcCards = (pc: Page) => pc.getByTestId('pc-page');
-const readyCards = (pc: Page) => pc.locator('[data-testid="pc-page"][data-ready="true"]');
+const readyCards = (pc: Page) => pc.locator('[data-testid="pc-page"][data-received="true"]');
 
 test.describe('transfer', () => {
 	test('a 12 MP photo shows on the PC in under 2 seconds, then arrives whole', async ({

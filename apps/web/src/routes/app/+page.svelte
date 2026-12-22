@@ -7,6 +7,8 @@
 	import { HostController } from '#lib/session/host.svelte.js';
 	import { PagesController } from '#lib/pc/pages.svelte.js';
 	import PageGrid from '#lib/ui/PageGrid.svelte';
+	import CornerEditor from '#lib/ui/CornerEditor.svelte';
+	import type { Quad } from '@pagedrop/scan';
 	import { missingFeatures } from '#lib/support.js';
 
 	const host = new HostController();
@@ -15,6 +17,8 @@
 	let missing = $state<string[]>([]);
 	let now = $state(Date.now());
 	let copied = $state(false);
+	let editing = $state<string | null>(null);
+	const editingIndex = $derived(pages.pages.findIndex((p) => p.id === editing));
 
 	onMount(() => {
 		missing = missingFeatures();
@@ -222,7 +226,11 @@
 					{/if}
 				</div>
 				{#if pages.pages.length}
-					<PageGrid pages={pages.pages} />
+					<PageGrid
+						pages={pages.pages}
+						onAdjust={(id: string) => (editing = id)}
+						onRetry={(id: string) => pages.retry(id)}
+					/>
 				{:else}
 					<div class="empty">
 						<p>No pages yet.</p>
@@ -242,6 +250,15 @@
 				{/if}
 			</section>
 		</main>
+	{/if}
+
+	{#if editing && editingIndex >= 0}
+		<CornerEditor
+			page={pages.pages[editingIndex]!}
+			number={editingIndex + 1}
+			onApply={(q: Quad) => editing && pages.setCorners(editing, q)}
+			onClose={() => (editing = null)}
+		/>
 	{/if}
 
 	<footer class="foot mono">

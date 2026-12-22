@@ -77,7 +77,8 @@ export function detectPage(img: RGBAImage, opts: DetectOptions = {}): Detection 
 	const ctx: Ctx = { W, H, grad, gray, faint, high, floor };
 
 	const candidates: Candidate[] = [];
-	const lines = houghLines(ctx);
+	// The photo's own borders are candidate sides too, for pages that run out of the frame.
+	const lines = [...houghLines(ctx), ...borderLines(W, H)];
 	for (const quad of quadsFromLines(lines, ctx)) {
 		candidates.push({ quad, method: 'lines', score: 0 });
 	}
@@ -257,6 +258,15 @@ function houghLines(ctx: Ctx): Line[] {
 		if (!dup) lines.push(p);
 	}
 	return lines;
+}
+
+function borderLines(W: number, H: number): Line[] {
+	return [
+		{ nx: 1, ny: 0, rho: 0, theta: 0, votes: 0 },
+		{ nx: 1, ny: 0, rho: W - 1, theta: 0, votes: 0 },
+		{ nx: 0, ny: 1, rho: 0, theta: Math.PI / 2, votes: 0 },
+		{ nx: 0, ny: 1, rho: H - 1, theta: Math.PI / 2, votes: 0 }
+	];
 }
 
 /** Undirected angle between two lines, 0 to pi/2. */
@@ -526,7 +536,11 @@ function simplifyToFour(hull: Point[]): Point[] | null {
 interface SideStats {
 	/** Signed gradient across the side at each in-frame sample (positive = brighter inside). */
 	values: number[];
-	/** Mean brightness 5 px inside minus 5 px outside. */
+	/**
+	 * Mean brightness 8-20 px inside minus 8-20 px outside. Far enough out that a
+	 * row of text (paper on one side, ink on the other) doesn't count: beyond a
+	 * text row there is more paper, beyond a page edge there is the table.
+	 */
 	contrast: number;
 	/** Fraction of the side beyond the photo's edge. */
 	outside: number;
@@ -543,7 +557,8 @@ function sideStats(a: Point, b: Point, inward: Point, ctx: Ctx, quick: boolean):
 		const t = 0.06 + (0.88 * k) / (n - 1);
 		const sx = a.x + (b.x - a.x) * t;
 		const sy = a.y + (b.y - a.y) * t;
-		if (sx < 1 || sy < 1 || sx > W - 2 || sy > H - 2) continue;
+		// A side running along the photo's border (page cut off by the frame) has no edge to find.
+		if (sx < 3 || sy < 3 || sx > W - 4 || sy > H - 4) continue;
 		let best = 0;
 		for (let d = -3; d <= 3; d++) {
 			const x = Math.round(sx + inward.x * d);
@@ -554,12 +569,23 @@ function sideStats(a: Point, b: Point, inward: Point, ctx: Ctx, quick: boolean):
 			if (Math.abs(v) > Math.abs(best)) best = v;
 		}
 		values.push(best);
-		const ix = Math.round(sx + inward.x * 5);
-		const iy = Math.round(sy + inward.y * 5);
-		const ox = Math.round(sx - inward.x * 5);
-		const oy = Math.round(sy - inward.y * 5);
-		if (ix >= 0 && iy >= 0 && ix < W && iy < H && ox >= 0 && oy >= 0 && ox < W && oy < H) {
-			contrast += gray.data[iy * W + ix]! - gray.data[oy * W + ox]!;
+		let inSum = 0;
+		let outSum = 0;
+		let bandN = 0;
+		for (const d of [8, 11, 14, 17, 20]) {
+			const ix = Math.round(sx + inward.x * d);
+			const iy = Math.round(sy + inward.y * d);
+			const ox = Math.round(sx - inward.x * d);
+			const oy = Math.round(sy - inward.y * d);
+			if (ix < 0 || iy < 0 || ix >= W || iy >= H || ox < 0 || oy < 0 || ox >= W || oy >= H) {
+				continue;
+			}
+			inSum += gray.data[iy * W + ix]!;
+			outSum += gray.data[oy * W + ox]!;
+			bandN++;
+		}
+		if (bandN) {
+			contrast += (inSum - outSum) / bandN;
 			contrastN++;
 		}
 	}
@@ -603,19 +629,28 @@ function scoreQuad(q: Quad, ctx: Ctx, quick = false): number {
 			if (sv > ctx.floor) covered++;
 			strength += Math.min(1, Math.max(0, sv) / ctx.high);
 		}
-		const inside = 0.65 * (covered / s.values.length) + 0.35 * (strength / s.values.length);
+		const support = 0.65 * (covered / s.values.length) + 0.35 * (strength / s.values.length);
+		// A page edge separates paper from something else; a row of text has paper on both
+		// sides further out. Crisp edges without that change keep only a third of their weight.
+		const beyond = Math.min(1, Math.max(0, (sign * s.contrast) / 25));
+		const inside = support * (0.35 + 0.65 * beyond);
 		// Parts of a side beyond the photo's edge count as neutral, not as missing.
 		return inside * (1 - s.outside) + 0.5 * s.outside;
 	});
 	const mean = sides.reduce((a, v) => a + v, 0) / 4;
 	const min = Math.min(...sides);
-	const consistent = stats.filter((s) => sign * s.contrast > 4).length / 4;
+	// Sides with no measurable contrast because they run out of the frame count as neutral.
+	const consistent =
+		stats.reduce(
+			(n, s) => n + (s.outside > 0.6 ? 0.5 : Math.min(1, Math.max(0, (sign * s.contrast) / 25))),
+			0
+		) / 4;
 	const areaFrac = Math.abs(polygonArea(q)) / (ctx.W * ctx.H);
 	return (
-		0.45 * mean +
-		0.2 * min +
+		0.38 * mean +
+		0.17 * min +
 		0.12 * Math.sqrt(areaFrac) +
-		0.15 * consistent +
+		0.25 * consistent +
 		0.08 * (sign > 0 ? 1 : 0)
 	);
 }

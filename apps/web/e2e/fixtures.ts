@@ -5,6 +5,8 @@ export interface TestPhoto {
 	name: string;
 	mimeType: string;
 	buffer: Buffer;
+	/** True page corners in the photo (TL, TR, BR, BL), for synthetic photos. */
+	quad?: { x: number; y: number }[];
 }
 
 const cache = new Map<string, TestPhoto>();
@@ -15,9 +17,9 @@ export function pagePhoto(index: number, size = { width: 1200, height: 900 }): T
 	const hit = cache.get(key);
 	if (hit) return hit;
 	const spec = syntheticSet()[index % 36]!;
-	const { image } = renderSynthetic({ ...spec, ...size, blur: 0 });
+	const { image, quad } = renderSynthetic({ ...spec, ...size, blur: 0 });
 	const data = jpeg.encode({ ...image, data: Buffer.from(image.data.buffer) }, 85).data;
-	const photo = { name: `IMG_${1000 + index}.jpg`, mimeType: 'image/jpeg', buffer: data };
+	const photo = { name: `IMG_${1000 + index}.jpg`, mimeType: 'image/jpeg', buffer: data, quad };
 	cache.set(key, photo);
 	return photo;
 }
