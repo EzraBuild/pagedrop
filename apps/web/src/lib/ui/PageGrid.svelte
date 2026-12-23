@@ -1,29 +1,71 @@
 <script lang="ts">
-	import type { PcPage } from '#lib/pc/pages.svelte.js';
+	import { CHECK_BELOW, type PcPage } from '#lib/pc/pages.svelte.js';
 
-	let { pages }: { pages: PcPage[] } = $props();
+	let {
+		pages,
+		onAdjust,
+		onRetry
+	}: {
+		pages: PcPage[];
+		onAdjust: (id: string) => void;
+		onRetry: (id: string) => void;
+	} = $props();
 
 	const pct = (p: PcPage) => (p.size ? Math.min(100, Math.round((p.received / p.size) * 100)) : 0);
+	const unsure = (p: PcPage) => p.state === 'done' && (!p.found || p.score < CHECK_BELOW);
 </script>
 
 <ol class="grid" aria-label="Pages" data-testid="pc-pages">
 	{#each pages as p, i (p.id)}
-		<li class="card" data-testid="pc-page" data-ready={p.full ? 'true' : 'false'}>
-			<div class="thumb" style="aspect-ratio: {p.width} / {p.height}">
-				{#if p.previewUrl}
-					<img src={p.previewUrl} alt="Page {i + 1}" />
+		<li
+			class="card"
+			data-testid="pc-page"
+			data-received={p.full ? 'true' : 'false'}
+			data-processed={p.state === 'done' ? 'true' : 'false'}
+			data-process-ms={p.processMs === null ? undefined : Math.round(p.processMs)}
+		>
+			<div class="thumb">
+				{#if p.thumbUrl}
+					<img src={p.thumbUrl} alt="Page {i + 1}" />
+				{:else if p.previewUrl}
+					<img src={p.previewUrl} alt="Page {i + 1} (photo)" class="raw" />
 				{:else}
 					<span class="receiving mono">Receiving…</span>
 				{/if}
 			</div>
 			<div class="meta">
 				<span class="mono n">{String(i + 1).padStart(2, '0')}</span>
-				{#if p.full}
-					<span class="mono ready">Ready</span>
-				{:else}
+				{#if !p.full}
 					<span class="mono muted">Full photo {pct(p)}%</span>
+				{:else if p.state === 'waiting' || p.state === 'working'}
+					<span class="mono muted">Straightening…</span>
+				{:else if p.state === 'failed'}
+					<span class="mono bad">Failed</span>
+				{:else if unsure(p)}
+					<span class="mono warn">Check corners</span>
+				{:else}
+					<span class="mono ready">Ready</span>
 				{/if}
 			</div>
+			{#if p.full && (p.state === 'done' || p.state === 'failed')}
+				<div class="actions">
+					{#if p.state === 'failed'}
+						<button class="link" type="button" onclick={() => onRetry(p.id)} title={p.error ?? ''}>
+							Try again
+						</button>
+					{/if}
+					{#if p.photoW}
+						<button
+							class="link"
+							type="button"
+							onclick={() => onAdjust(p.id)}
+							aria-label="Adjust corners of page {i + 1}"
+						>
+							Adjust corners
+						</button>
+					{/if}
+				</div>
+			{/if}
 			{#if !p.full}
 				<div
 					class="bar"
@@ -55,19 +97,25 @@
 		border: 1px solid var(--line);
 		background: var(--card);
 	}
+	/* Same box for every page; tall receipts and landscape pages sit inside it whole. */
 	.thumb {
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		max-height: 260px;
-		overflow: hidden;
+		height: 210px;
+		padding: 10px;
 		background: var(--bg);
 	}
 	.thumb img {
-		width: 100%;
-		height: 100%;
-		object-fit: contain;
+		max-width: 100%;
+		max-height: 100%;
 		display: block;
+		background: #fff;
+		box-shadow: 0 0 0 1px var(--line);
+	}
+	.thumb img.raw {
+		opacity: 0.55;
+		background: transparent;
 	}
 	.receiving {
 		font-size: 12px;
@@ -85,6 +133,33 @@
 	}
 	.ready {
 		color: var(--accent);
+	}
+	.warn {
+		color: #c27a00;
+	}
+	:global([data-theme='dark']) .warn {
+		color: #f5a524;
+	}
+	.bad {
+		color: var(--danger);
+	}
+	.actions {
+		display: flex;
+		gap: 12px;
+		padding: 0 10px 8px;
+	}
+	.link {
+		border: 0;
+		padding: 0;
+		background: none;
+		font-size: 12px;
+		color: var(--muted);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+	}
+	.link:hover {
+		color: var(--fg);
 	}
 	.bar {
 		position: absolute;

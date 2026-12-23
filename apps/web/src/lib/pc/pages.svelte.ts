@@ -1,7 +1,7 @@
 /**
- * The PC's pages: received from the phone through the Inbox, kept in
- * IndexedDB so a refresh keeps them. Pages outlive pairing sessions; a new
- * code doesn't throw away the document being scanned.
+ * The PC's pages: received from the phone through the Inbox, straightened in
+ * a worker, kept in IndexedDB so a refresh keeps them. Pages outlive pairing
+ * sessions; a new code doesn't throw away the document being scanned.
  */
 import {
 	type Channel,
@@ -11,14 +11,21 @@ import {
 	type PeerLink,
 	dataChannel
 } from '@pagedrop/pairing';
+import { type PageShape, type Quad, fullQuad } from '@pagedrop/scan';
 import { type StoredBlob, fromStored, kv, toStored } from '#lib/kv.js';
+import { Scanner } from './scanner';
+
+/** Below this detection score the page asks the user to check its corners. */
+export const CHECK_BELOW = 0.45;
+
+export type ProcessState = 'waiting' | 'working' | 'done' | 'failed';
 
 export interface PcPage {
 	id: string;
 	seq: number;
 	width: number;
 	height: number;
-	/** Object URL of the preview once it arrived. */
+	/** Object URL of the phone's preview once it arrived. */
 	previewUrl: string | null;
 	full: Blob | null;
 	/** Bytes of the full photo received so far. */
@@ -27,6 +34,39 @@ export interface PcPage {
 	/** When the phone announced it and when the preview arrived (ms, performance clock). */
 	announcedAt: number;
 	shownAt: number | null;
+
+	/** The decoded photo's size (EXIF orientation applied); corners are in these pixels. */
+	photoW: number | null;
+	photoH: number | null;
+	/** What the detector found, and what is used (the user may have moved them). */
+	detected: Quad | null;
+	corners: Quad | null;
+	/** The detector found a page (false: the whole photo is used). */
+	found: boolean;
+	score: number;
+	state: ProcessState;
+	error: string | null;
+	/** The straightened page, full size, and a small copy for the grid. */
+	processed: Blob | null;
+	thumbUrl: string | null;
+	outW: number;
+	outH: number;
+	shape: PageShape | null;
+	processMs: number | null;
+}
+
+interface ScanData {
+	photoW: number;
+	photoH: number;
+	detected: Quad | null;
+	corners: Quad;
+	found: boolean;
+	score: number;
+	processed?: StoredBlob;
+	thumb?: StoredBlob;
+	outW: number;
+	outH: number;
+	shape: PageShape;
 }
 
 /** Photos are stored as ArrayBuffers: Safari's Private Browsing refuses Blobs in IndexedDB. */
@@ -34,6 +74,7 @@ interface Stored {
 	meta: PageMeta;
 	preview?: StoredBlob;
 	full?: StoredBlob;
+	scan?: ScanData;
 }
 
 const INDEX = 'pc:pages';
@@ -46,7 +87,10 @@ export class PagesController {
 	ephemeral = $state(false);
 
 	readonly inbox = new Inbox();
+	#scanner = new Scanner();
 	#channel: (Channel & { detach: () => void }) | null = null;
+	#queue: string[] = [];
+	#running = false;
 
 	constructor() {
 		this.inbox.on('announced', (meta) => this.#onAnnounced(meta));
@@ -64,6 +108,7 @@ export class PagesController {
 			} else {
 				p.full = blob;
 				p.received = p.size;
+				this.#enqueue(id);
 			}
 			void this.#persist(id);
 		});
@@ -75,28 +120,52 @@ export class PagesController {
 	async restore(): Promise<void> {
 		try {
 			const ids = (await kv.get<string[]>(INDEX)) ?? [];
-			const stored = (await Promise.all(ids.map((id) => kv.get<Stored>(pageKey(id)))))
-				.filter((s): s is Stored => !!s)
-				.map((s) => ({
-					meta: s.meta,
-					preview: s.preview ? fromStored(s.preview) : undefined,
-					full: s.full ? fromStored(s.full) : undefined
-				}));
+			const stored = (await Promise.all(ids.map((id) => kv.get<Stored>(pageKey(id))))).filter(
+				(s): s is Stored => !!s
+			);
+			const restored = stored.map((s) => ({
+				s,
+				preview: s.preview ? fromStored(s.preview) : undefined,
+				full: s.full ? fromStored(s.full) : undefined
+			}));
 			this.inbox.restore(
-				stored.map((s): InboxPage => {
+				restored.map(({ s, preview, full }): InboxPage => {
 					const page: InboxPage = { meta: s.meta };
-					if (s.preview) page.preview = s.preview;
-					if (s.full) page.full = s.full;
+					if (preview) page.preview = preview;
+					if (full) page.full = full;
 					return page;
 				})
 			);
-			this.pages = stored.map((s) => ({
-				...this.#fromMeta(s.meta),
-				previewUrl: s.preview ? URL.createObjectURL(s.preview) : null,
-				full: s.full ?? null,
-				received: s.full ? s.meta.full.size : 0,
-				shownAt: s.preview ? 0 : null
-			}));
+			this.pages = restored.map(({ s, preview, full }) => {
+				const page: PcPage = {
+					...this.#fromMeta(s.meta),
+					previewUrl: preview ? URL.createObjectURL(preview) : null,
+					full: full ?? null,
+					received: full ? s.meta.full.size : 0,
+					shownAt: preview ? 0 : null
+				};
+				const scan = s.scan;
+				if (scan) {
+					Object.assign(page, {
+						photoW: scan.photoW,
+						photoH: scan.photoH,
+						detected: scan.detected,
+						corners: scan.corners,
+						found: scan.found,
+						score: scan.score,
+						outW: scan.outW,
+						outH: scan.outH,
+						shape: scan.shape
+					});
+					if (scan.processed && scan.thumb) {
+						page.processed = fromStored(scan.processed);
+						page.thumbUrl = URL.createObjectURL(fromStored(scan.thumb));
+						page.state = 'done';
+					}
+				}
+				return page;
+			});
+			for (const p of this.pages) if (p.full && p.state !== 'done') this.#enqueue(p.id);
 		} catch {
 			this.ephemeral = true;
 		}
@@ -120,14 +189,31 @@ export class PagesController {
 		});
 	}
 
+	/** Use these corners (photo pixels) and straighten again. */
+	setCorners(id: string, quad: Quad): void {
+		const p = this.#find(id);
+		if (!p) return;
+		p.corners = quad;
+		this.#enqueue(id);
+	}
+
+	/** Try a failed page again. */
+	retry(id: string): void {
+		this.#enqueue(id);
+	}
+
 	/** Ask the phone to shoot this page again. */
 	retake(id: string): void {
 		this.inbox.retake(id);
 	}
 
 	destroy(): void {
-		for (const p of this.pages) if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
+		for (const p of this.pages) {
+			if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
+			if (p.thumbUrl) URL.revokeObjectURL(p.thumbUrl);
+		}
 		this.#channel?.detach();
+		this.#scanner.destroy();
 	}
 
 	#find(id: string): PcPage | undefined {
@@ -145,7 +231,21 @@ export class PagesController {
 			received: 0,
 			size: meta.full.size,
 			announcedAt: performance.now(),
-			shownAt: null
+			shownAt: null,
+			photoW: null,
+			photoH: null,
+			detected: null,
+			corners: null,
+			found: false,
+			score: 0,
+			state: 'waiting',
+			error: null,
+			processed: null,
+			thumbUrl: null,
+			outW: 0,
+			outH: 0,
+			shape: null,
+			processMs: null
 		};
 	}
 
@@ -156,7 +256,7 @@ export class PagesController {
 		const at = meta.replaces ? this.pages.findIndex((p) => p.id === meta.replaces) : -1;
 		if (at >= 0) {
 			const old = this.pages[at]!;
-			if (old.previewUrl) URL.revokeObjectURL(old.previewUrl);
+			this.#revoke(old);
 			this.pages[at] = page;
 			this.inbox.forget(old.id);
 			void kv.del(pageKey(old.id)).catch(() => {});
@@ -166,12 +266,71 @@ export class PagesController {
 		void this.#persist(meta.id);
 	}
 
+	#enqueue(id: string): void {
+		if (!this.#queue.includes(id)) this.#queue.push(id);
+		const p = this.#find(id);
+		if (p && p.state !== 'working') p.state = 'waiting';
+		void this.#run();
+	}
+
+	async #run(): Promise<void> {
+		if (this.#running) return;
+		this.#running = true;
+		try {
+			while (this.#queue.length) {
+				const id = this.#queue.shift()!;
+				await this.#process(id);
+			}
+		} finally {
+			this.#running = false;
+		}
+	}
+
+	async #process(id: string): Promise<void> {
+		const p = this.#find(id);
+		if (!p?.full) return;
+		p.state = 'working';
+		p.error = null;
+		const t0 = performance.now();
+		try {
+			if (!p.corners || p.photoW === null) {
+				const d = await this.#scanner.detect(id, p.full);
+				p.photoW = d.width;
+				p.photoH = d.height;
+				p.detected = d.quad;
+				p.found = !!d.quad;
+				p.score = d.score;
+				p.corners ??= d.quad ?? fullQuad(d.width, d.height);
+			}
+			// Reactive state is a proxy, which can't be posted to a worker: send a plain copy.
+			const r = await this.#scanner.process(id, p.full, $state.snapshot(p.corners));
+			if (!this.#find(id)) return;
+			if (p.thumbUrl) URL.revokeObjectURL(p.thumbUrl);
+			p.processed = r.page;
+			p.thumbUrl = URL.createObjectURL(r.thumb);
+			p.outW = r.width;
+			p.outH = r.height;
+			p.shape = r.shape;
+			p.processMs = performance.now() - t0;
+			p.state = 'done';
+			await this.#persist(id, r.thumb);
+		} catch (err) {
+			p.state = 'failed';
+			p.error = err instanceof Error ? err.message : String(err);
+		}
+	}
+
+	#revoke(p: PcPage): void {
+		if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
+		if (p.thumbUrl) URL.revokeObjectURL(p.thumbUrl);
+	}
+
 	async #drop(id: string): Promise<void> {
 		const i = this.pages.findIndex((p) => p.id === id);
 		if (i < 0) return;
-		const p = this.pages[i]!;
-		if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
+		this.#revoke(this.pages[i]!);
 		this.pages.splice(i, 1);
+		this.#queue = this.#queue.filter((q) => q !== id);
 		try {
 			await kv.del(pageKey(id));
 			await kv.set(
@@ -183,18 +342,38 @@ export class PagesController {
 		}
 	}
 
-	async #persist(id: string): Promise<void> {
+	async #persist(id: string, thumb?: Blob): Promise<void> {
 		if (this.ephemeral) return;
 		const page = this.inbox.pages.get(id);
-		if (!page) return;
+		const p = this.#find(id);
+		if (!page || !p) return;
 		try {
+			const prev = await kv.get<Stored>(pageKey(id));
 			const stored: Stored = { meta: page.meta };
-			if (page.preview) stored.preview = await toStored(page.preview);
-			if (page.full) stored.full = await toStored(page.full);
+			if (page.preview) stored.preview = prev?.preview ?? (await toStored(page.preview));
+			if (page.full) stored.full = prev?.full ?? (await toStored(page.full));
+			if (p.corners && p.photoW !== null && p.photoH !== null && p.shape) {
+				// Plain copies: reactive proxies can't be stored in IndexedDB.
+				const scan: ScanData = {
+					photoW: p.photoW,
+					photoH: p.photoH,
+					detected: $state.snapshot(p.detected),
+					corners: $state.snapshot(p.corners),
+					found: p.found,
+					score: p.score,
+					outW: p.outW,
+					outH: p.outH,
+					shape: p.shape
+				};
+				if (p.processed) scan.processed = await toStored(p.processed);
+				if (thumb) scan.thumb = await toStored(thumb);
+				else if (prev?.scan?.thumb) scan.thumb = prev.scan.thumb;
+				stored.scan = scan;
+			}
 			await kv.set(pageKey(id), stored);
 			await kv.set(
 				INDEX,
-				this.pages.map((p) => p.id)
+				this.pages.map((x) => x.id)
 			);
 		} catch {
 			this.ephemeral = true;

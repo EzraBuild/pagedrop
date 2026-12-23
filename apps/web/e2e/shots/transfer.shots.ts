@@ -27,7 +27,7 @@ for (const theme of ['dark', 'light'] as const) {
 		await phone
 			.getByTestId('library-input')
 			.setInputFiles([0, 6, 12, 16, 20].map((i) => pagePhoto(i)));
-		await expect(pc.locator('[data-testid="pc-page"][data-ready="true"]')).toHaveCount(5, {
+		await expect(pc.locator('[data-testid="pc-page"][data-processed="true"]')).toHaveCount(5, {
 			timeout: 60_000
 		});
 		for (const width of [1440, 1024, 390]) {
