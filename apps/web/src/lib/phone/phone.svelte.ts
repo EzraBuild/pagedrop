@@ -87,6 +87,7 @@ export class PhoneController {
 		this.#outbox.on('retake', (id) => {
 			if (this.#find(id)) this.retakeRequest = id;
 		});
+		this.#outbox.on('removed', (id) => void this.#removeLocal(id));
 		this.#outbox.on('error', () => {
 			for (const p of this.pages) if (p.status === 'sending') p.status = 'waiting';
 		});
@@ -203,6 +204,17 @@ export class PhoneController {
 		URL.revokeObjectURL(page.url);
 		this.pages.splice(i, 1);
 		this.#outbox.remove(id);
+		if (this.retakeRequest === id) this.retakeRequest = null;
+		await this.#persistRemove(id);
+	}
+
+	/** The PC deleted this page: drop it here too, without telling the PC again. */
+	async #removeLocal(id: string): Promise<void> {
+		const i = this.pages.findIndex((p) => p.id === id);
+		const page = i >= 0 ? this.pages[i] : undefined;
+		if (!page) return;
+		URL.revokeObjectURL(page.url);
+		this.pages.splice(i, 1);
 		if (this.retakeRequest === id) this.retakeRequest = null;
 		await this.#persistRemove(id);
 	}

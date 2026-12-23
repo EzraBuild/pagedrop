@@ -144,6 +144,8 @@ export interface OutboxEvents extends Record<string, unknown> {
 	/** The PC reported a checksum mismatch; it will ask again. */
 	mismatch: { id: string; part: Part };
 	retake: string;
+	/** The PC deleted this page; the phone should drop it too. */
+	removed: string;
 	error: Error;
 }
 
@@ -204,6 +206,12 @@ export class Outbox extends Emitter<OutboxEvents> {
 				break;
 			case 'retake':
 				this.emit('retake', msg.id);
+				break;
+			case 'remove':
+				if (this.#pages.delete(msg.id)) {
+					this.#queue = this.#queue.filter((q) => q.id !== msg.id);
+					this.emit('removed', msg.id);
+				}
 				break;
 		}
 	}
@@ -274,6 +282,8 @@ interface Partial {
 /** Asks for pages, assembles chunks, verifies checksums. */
 export class Inbox extends Emitter<InboxEvents> {
 	readonly pages = new Map<string, InboxPage>();
+	/** Pages deleted on the PC. If the phone announces one again, it is told to drop it. */
+	readonly dropped = new Set<string>();
 	#partial = new Map<string, Partial>();
 	#channel: Channel | null = null;
 	#verifying = new Set<string>();
@@ -291,6 +301,13 @@ export class Inbox extends Emitter<InboxEvents> {
 		this.#channel = null;
 	}
 
+	/** Delete a page on the PC and ask the phone to delete it too. */
+	drop(id: string): void {
+		this.forget(id);
+		this.dropped.add(id);
+		this.#send({ t: 'remove', id });
+	}
+
 	/** Forget a page locally (e.g. replaced by a retake). Doesn't tell the phone. */
 	forget(id: string): void {
 		this.pages.delete(id);
@@ -306,7 +323,10 @@ export class Inbox extends Emitter<InboxEvents> {
 	handle(msg: Message): void {
 		switch (msg.t) {
 			case 'pages':
-				for (const meta of msg.pages) this.#onPage(meta);
+				for (const meta of msg.pages) {
+					if (this.dropped.has(meta.id)) this.#send({ t: 'remove', id: meta.id });
+					else this.#onPage(meta);
+				}
 				break;
 			case 'remove':
 				if (this.pages.delete(msg.id)) this.emit('removed', msg.id);

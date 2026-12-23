@@ -11,7 +11,14 @@ import {
 	type PeerLink,
 	dataChannel
 } from '@pagedrop/pairing';
-import { type EnhanceMode, type PageShape, type Quad, fullQuad } from '@pagedrop/scan';
+import {
+	type EnhanceMode,
+	type PageShape,
+	type Quad,
+	type Rotation,
+	fullQuad,
+	nextRotation
+} from '@pagedrop/scan';
 import { type StoredBlob, fromStored, kv, toStored } from '#lib/kv.js';
 import { Scanner } from './scanner';
 
@@ -48,6 +55,10 @@ export interface PcPage {
 	error: string | null;
 	/** The scan look: colour, grayscale, black and white, or the plain photo. */
 	mode: EnhanceMode;
+	/** Quarter turns clockwise applied after straightening. */
+	rotation: Rotation;
+	/** The phone was asked to shoot this page again. */
+	retakeAsked: boolean;
 	/** The straightened page, full size, and a small copy for the grid. */
 	processed: Blob | null;
 	thumbUrl: string | null;
@@ -70,6 +81,7 @@ interface ScanData {
 	outH: number;
 	shape: PageShape;
 	mode?: EnhanceMode;
+	rotation?: Rotation;
 }
 
 /** Photos are stored as ArrayBuffers: Safari's Private Browsing refuses Blobs in IndexedDB. */
@@ -82,6 +94,9 @@ interface Stored {
 
 const INDEX = 'pc:pages';
 const LOOK = 'pc:look';
+const DROPPED = 'pc:dropped';
+/** How long a deleted page can be brought back. */
+export const UNDO_MS = 6000;
 const MODES: EnhanceMode[] = ['color', 'gray', 'bw', 'original'];
 const pageKey = (id: string) => `pc:page:${id}`;
 
@@ -92,8 +107,14 @@ export class PagesController {
 	ephemeral = $state(false);
 	/** The look new pages get, and what "apply to all" set last. */
 	look = $state<EnhanceMode>('color');
+	/** Text for a polite live region (e.g. "Page 3 moved to position 1"). */
+	announcement = $state('');
+	/** The page that was just deleted and can still be brought back. */
+	undoable = $state<{ id: string; label: string } | null>(null);
 
 	readonly inbox = new Inbox();
+	#pendingDelete: { page: PcPage; index: number; timer: ReturnType<typeof setTimeout> } | null =
+		null;
 	#scanner = new Scanner();
 	#channel: (Channel & { detach: () => void }) | null = null;
 	#queue: string[] = [];
@@ -128,6 +149,7 @@ export class PagesController {
 		try {
 			const look = await kv.get<EnhanceMode>(LOOK);
 			if (look && MODES.includes(look)) this.look = look;
+			for (const id of (await kv.get<string[]>(DROPPED)) ?? []) this.inbox.dropped.add(id);
 			const ids = (await kv.get<string[]>(INDEX)) ?? [];
 			const stored = (await Promise.all(ids.map((id) => kv.get<Stored>(pageKey(id))))).filter(
 				(s): s is Stored => !!s
@@ -165,7 +187,8 @@ export class PagesController {
 						outW: scan.outW,
 						outH: scan.outH,
 						shape: scan.shape,
-						mode: scan.mode ?? this.look
+						mode: scan.mode ?? this.look,
+						rotation: scan.rotation ?? 0
 					});
 					// Results saved before scan looks existed (no mode) are made again.
 					if (scan.processed && scan.thumb && scan.mode) {
@@ -232,12 +255,96 @@ export class PagesController {
 		this.#enqueue(id);
 	}
 
-	/** Ask the phone to shoot this page again. */
+	/** Ask the phone to shoot this page again. Its replacement takes the same place. */
 	retake(id: string): void {
+		const p = this.#find(id);
+		if (!p) return;
+		p.retakeAsked = true;
 		this.inbox.retake(id);
 	}
 
+	/** Move a page to a new position (0-based) in the document. */
+	move(id: string, to: number): void {
+		const from = this.pages.findIndex((p) => p.id === id);
+		if (from < 0) return;
+		const target = Math.max(0, Math.min(this.pages.length - 1, to));
+		if (target === from) return;
+		const [page] = this.pages.splice(from, 1);
+		this.pages.splice(target, 0, page!);
+		this.announcement = `Page ${from + 1} moved to position ${target + 1}`;
+		void this.#saveIndex();
+	}
+
+	/** A quarter turn clockwise. */
+	rotatePage(id: string): void {
+		const p = this.#find(id);
+		if (!p) return;
+		p.rotation = nextRotation(p.rotation);
+		if (p.full) this.#enqueue(id);
+	}
+
+	/** Takes a page out of the document. It can be brought back with undo for a few seconds. */
+	deletePage(id: string): void {
+		const index = this.pages.findIndex((p) => p.id === id);
+		if (index < 0) return;
+		this.#commitDelete();
+		const [page] = this.pages.splice(index, 1);
+		this.#queue = this.#queue.filter((q) => q !== id);
+		const label = `Page ${index + 1} deleted`;
+		this.undoable = { id, label };
+		this.announcement = label;
+		this.#pendingDelete = {
+			page: page!,
+			index,
+			timer: setTimeout(() => this.#commitDelete(), UNDO_MS)
+		};
+	}
+
+	undoDelete(): void {
+		const pending = this.#pendingDelete;
+		if (!pending) return;
+		clearTimeout(pending.timer);
+		this.#pendingDelete = null;
+		this.undoable = null;
+		this.pages.splice(Math.min(pending.index, this.pages.length), 0, pending.page);
+		this.announcement = `Page ${pending.index + 1} restored`;
+		if (pending.page.full && pending.page.state !== 'done') this.#enqueue(pending.page.id);
+	}
+
+	/** Make a pending delete final: forget the page and tell the phone. */
+	#commitDelete(): void {
+		const pending = this.#pendingDelete;
+		if (!pending) return;
+		clearTimeout(pending.timer);
+		this.#pendingDelete = null;
+		this.undoable = null;
+		const { page } = pending;
+		this.#revoke(page);
+		this.inbox.drop(page.id);
+		void (async () => {
+			try {
+				await kv.del(pageKey(page.id));
+				await kv.set(DROPPED, [...this.inbox.dropped]);
+				await this.#saveIndex();
+			} catch {
+				this.ephemeral = true;
+			}
+		})();
+	}
+
+	async #saveIndex(): Promise<void> {
+		try {
+			await kv.set(
+				INDEX,
+				this.pages.map((p) => p.id)
+			);
+		} catch {
+			this.ephemeral = true;
+		}
+	}
+
 	destroy(): void {
+		this.#commitDelete();
 		for (const p of this.pages) {
 			if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
 			if (p.thumbUrl) URL.revokeObjectURL(p.thumbUrl);
@@ -271,6 +378,8 @@ export class PagesController {
 			state: 'waiting',
 			error: null,
 			mode: this.look,
+			rotation: 0,
+			retakeAsked: false,
 			processed: null,
 			thumbUrl: null,
 			outW: 0,
@@ -334,7 +443,13 @@ export class PagesController {
 				p.corners ??= d.quad ?? fullQuad(d.width, d.height);
 			}
 			// Reactive state is a proxy, which can't be posted to a worker: send a plain copy.
-			const r = await this.#scanner.process(id, p.full, $state.snapshot(p.corners), p.mode);
+			const r = await this.#scanner.process(
+				id,
+				p.full,
+				$state.snapshot(p.corners),
+				p.mode,
+				p.rotation
+			);
 			if (!this.#find(id)) return;
 			if (p.thumbUrl) URL.revokeObjectURL(p.thumbUrl);
 			p.processed = r.page;
@@ -395,7 +510,8 @@ export class PagesController {
 					outW: p.outW,
 					outH: p.outH,
 					shape: p.shape,
-					mode: p.mode
+					mode: p.mode,
+					rotation: p.rotation
 				};
 				if (p.processed) scan.processed = await toStored(p.processed);
 				if (thumb) scan.thumb = await toStored(thumb);

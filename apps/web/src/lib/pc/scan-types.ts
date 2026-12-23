@@ -1,8 +1,16 @@
-import type { EnhanceMode, PageShape, Quad } from '@pagedrop/scan';
+import type { EnhanceMode, PageShape, Quad, Rotation } from '@pagedrop/scan';
 
 export type ScanRequest =
 	| { id: number; op: 'detect'; key: string; photo: Blob }
-	| { id: number; op: 'process'; key: string; photo: Blob; quad: Quad; mode: EnhanceMode };
+	| {
+			id: number;
+			op: 'process';
+			key: string;
+			photo: Blob;
+			quad: Quad;
+			mode: EnhanceMode;
+			rotation: Rotation;
+	  };
 
 export interface DetectResult {
 	/** Corners in the photo's pixels (after EXIF rotation), or null if no page was found. */
