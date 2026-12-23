@@ -43,7 +43,7 @@ If no direct link forms within 10 seconds, both screens say so and offer two way
 | Finding a path | Public STUN servers (Cloudflare, Google) | They see your IP address |
 | The relay (opt-in) | Sealed pages through the signaling server; nothing stored | Only your two devices can read them |
 | Downloads | The app (about 120 KB gzipped), and the OCR engine (about 7 MB, Amharic 2.4 MB more) the first time you export text. All from the same site | No CDNs, no analytics, no cookies |
-| Storage | IndexedDB on the phone and the PC | Only you |
+| Storage | IndexedDB on the PC until you delete a page or clear them all (the phone deletes its copies too). The phone deletes the session's photos when the session ends, and anything an older session left once its room has closed | Only you |
 
 ## Repository
 

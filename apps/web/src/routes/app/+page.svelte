@@ -42,6 +42,9 @@
 		`${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`
 	);
 
+	/** Pages the phone announced whose full photo hasn't arrived yet. */
+	const incoming = $derived(pages.pages.filter((p) => !p.full).length);
+
 	/** Pages are going through the relay: the privacy copy must say so. */
 	const onRelay = $derived(hs.s === 'connected' && hs.via === 'relay');
 
@@ -270,6 +273,13 @@
 						</div>
 					{/if}
 
+					{#if hs.s === 'connected' && incoming}
+						<p class="muted" data-testid="incoming-note">
+							{incoming}
+							{incoming === 1 ? 'page is' : 'pages are'} still on the way. Disconnecting the phone deletes
+							its photos, these included.
+						</p>
+					{/if}
 					{#if host.notice}
 						<p class="notice" role="alert">{host.notice}</p>
 					{/if}
@@ -325,7 +335,7 @@
 						<p class="notice">This browser blocks storage, so pages are lost if you refresh.</p>
 					{/if}
 					{#if pages.pages.length}
-						<ExportPanel pages={pages.pages} />
+						<ExportPanel pages={pages.pages} onClearAll={() => pages.clearAll()} />
 					{/if}
 				</section>
 			</main>

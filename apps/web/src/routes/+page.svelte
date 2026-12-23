@@ -81,7 +81,7 @@
 		{
 			what: 'Storage',
 			where:
-				"Pages stay in this browser's storage on your phone and your computer. Delete a page on the computer and the phone deletes it too.",
+				"Pages stay in this browser's storage on your computer until you delete them or clear them all; the phone deletes its copies too. When the session ends, the phone deletes every photo it took.",
 			who: 'Only you, on your devices.'
 		}
 	];

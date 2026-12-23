@@ -8,6 +8,7 @@ import {
 	CloseCode,
 	MAX_FRAME_BYTES,
 	PEER_ID_BYTES,
+	ROOM_LIFETIME_MS,
 	type ErrorCode,
 	type PeerInfo,
 	type ServerNotice,
@@ -20,8 +21,6 @@ import { fromHex, toHex } from '@pagedrop/pairing/bytes';
 const MAX_SOCKETS = 6;
 /** Total bytes a room may forward while awake. Caps abuse of the relay. */
 const MAX_ROOM_BYTES = 1_000_000_000;
-/** A room closes this long after it was created, and stays closed. */
-const ROOM_LIFETIME_MS = 6 * 60 * 60 * 1000;
 /** An expired room forgets even that it existed after this. */
 const FORGET_AFTER_MS = 24 * 60 * 60 * 1000;
 /** Save the byte count this often, not on every frame. */
