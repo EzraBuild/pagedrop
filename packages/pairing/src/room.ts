@@ -94,6 +94,11 @@ export class RoomClient extends Emitter<RoomEvents> {
 		return this.#ws?.bufferedAmount ?? 0;
 	}
 
+	/** Test hook: close the socket as if the network dropped. The client reconnects. */
+	dropSocket(): void {
+		this.#ws?.close();
+	}
+
 	close(): void {
 		this.#setState('closed');
 		this.#cleanup();

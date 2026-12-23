@@ -5,8 +5,12 @@ import { pcContext } from './helpers';
 /** Make the direct link fail on this device (a test switch the app reads from localStorage). */
 const noDirect = (ctx: BrowserContext) =>
 	ctx.addInitScript(() => {
-		localStorage.setItem('pagedrop:debug', '1');
-		localStorage.setItem('pagedrop:no-direct', '1');
+		try {
+			localStorage.setItem('pagedrop:debug', '1');
+			localStorage.setItem('pagedrop:no-direct', '1');
+		} catch {
+			// about:blank and other opaque origins have no storage.
+		}
 	});
 
 async function pairWithoutDirectPath(
@@ -77,6 +81,68 @@ test('no direct path: the PC opts into the relay and pages arrive through it', a
 	await expect(pc.locator('[data-testid="pc-page"][data-processed="true"]')).toHaveCount(4, {
 		timeout: 60_000
 	});
+	expect(errors).toEqual([]);
+	await pcSide.close();
+	await phoneCtx.close();
+});
+
+test('through the relay, a drop in the middle of a photo resumes where it stopped', async ({
+	browser,
+	browserName,
+	baseURL
+}) => {
+	test.setTimeout(120_000);
+	const { pcSide, pc, phoneCtx, phone, errors } = await pairWithoutDirectPath(
+		browser,
+		browserName,
+		baseURL
+	);
+	await pc.getByRole('button', { name: 'Use the relay' }).click();
+	await expect(phone.getByTestId('phone-status')).toContainText('through the relay');
+
+	type Debug = { __pagedrop: { dropAfter: (n: number) => void; drops: () => number } };
+	// Drop the phone's connection once 300 KB of the first full photo went through the relay.
+	await phone.evaluate(() => (window as unknown as Debug).__pagedrop.dropAfter(300_000));
+	await phone
+		.getByTestId('library-input')
+		.setInputFiles([3, 4].map((i) => pagePhoto(i, { width: 3000, height: 2250 })));
+	await expect(pc.locator('[data-testid="pc-page"][data-received="true"]')).toHaveCount(2, {
+		timeout: 60_000
+	});
+	await expect(phone.getByText('On your PC')).toHaveCount(2);
+	expect(await phone.evaluate(() => (window as unknown as Debug).__pagedrop.drops())).toBe(1);
+	// It went back to the relay on its own: the person chose it for this session.
+	await expect(pc.getByTestId('host-status')).toContainText('through the relay');
+	expect(errors).toEqual([]);
+	await pcSide.close();
+	await phoneCtx.close();
+});
+
+test('through the relay, the PC dropping mid-transfer recovers too', async ({
+	browser,
+	browserName,
+	baseURL
+}) => {
+	test.setTimeout(120_000);
+	const { pcSide, pc, phoneCtx, phone, errors } = await pairWithoutDirectPath(
+		browser,
+		browserName,
+		baseURL
+	);
+	await pc.getByRole('button', { name: 'Use the relay' }).click();
+	await expect(phone.getByTestId('phone-status')).toContainText('through the relay');
+	await phone
+		.getByTestId('library-input')
+		.setInputFiles([3, 4, 5].map((i) => pagePhoto(i, { width: 3000, height: 2250 })));
+	// Once the first preview is on the PC, drop the PC's connection while full photos are on the way.
+	await expect(pc.getByTestId('pc-page').first()).toBeVisible({ timeout: 30_000 });
+	type PcDebug = { __pagedropPc: { drop: () => void } };
+	await pc.evaluate(() => (window as unknown as PcDebug).__pagedropPc.drop());
+	await expect(pc.locator('[data-testid="pc-page"][data-received="true"]')).toHaveCount(3, {
+		timeout: 60_000
+	});
+	await expect(phone.getByText('On your PC')).toHaveCount(3);
+	await expect(pc.getByTestId('host-status')).toContainText('through the relay');
 	expect(errors).toEqual([]);
 	await pcSide.close();
 	await phoneCtx.close();

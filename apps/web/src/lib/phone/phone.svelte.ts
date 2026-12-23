@@ -49,7 +49,7 @@ export class PhoneController {
 	retakeRequest = $state<string | null>(null);
 
 	session: GuestSession | null = null;
-	/** Test hook: cut the direct link once this many bytes of a full photo went out. */
+	/** Test hook: drop the connection once this many bytes of a full photo went out. */
 	debugDropAt: number | null = null;
 	debugDrops = 0;
 	#store: PhoneStore | null = null;
@@ -66,7 +66,7 @@ export class PhoneController {
 			if (this.debugDropAt !== null && sent >= this.debugDropAt && sent < size) {
 				this.debugDropAt = null;
 				this.debugDrops++;
-				this.session?.link?.close();
+				this.session?.dropConnection();
 			}
 		});
 		this.#outbox.on('confirmed', ({ id, part }) => {
@@ -297,7 +297,7 @@ function exposeDebug(phone: PhoneController): void {
 		return;
 	}
 	(window as unknown as { __pagedrop: unknown }).__pagedrop = {
-		dropLink: () => phone.session?.link?.close(),
+		dropLink: () => phone.session?.dropConnection(),
 		dropAfter: (bytes: number) => (phone.debugDropAt = bytes),
 		drops: () => phone.debugDrops
 	};
