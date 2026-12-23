@@ -86,271 +86,284 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="shell">
-	<header class="top">
-		<Mark />
-		<div class="top-right">
-			<span class="pill" data-testid="mode-pill">
-				<span class="dot live"></span>{onRelay ? 'Relay' : 'Direct'} · end-to-end encrypted
-			</span>
-			<ThemeToggle />
-		</div>
-	</header>
-
-	{#if missing.length}
-		<main class="unsupported">
-			<Plus pos="tl" /><Plus pos="tr" />
-			<p class="label">Unsupported browser</p>
-			<h1>
-				This browser can't run Pagedrop. <span class="dim">
-					Try Chrome, Edge, Firefox or Safari.
+<!-- Clips the edge crosshairs at the window edge, so the page never scrolls sideways. -->
+<div class="page">
+	<div class="shell">
+		<header class="top">
+			<Mark />
+			<div class="top-right">
+				<span class="pill" data-testid="mode-pill">
+					<span class="dot live"></span>{onRelay ? 'Relay' : 'Direct'} · end-to-end encrypted
 				</span>
-			</h1>
-			<p class="muted">Missing: {missing.join(', ')}.</p>
-		</main>
-	{:else}
-		<main class="grid">
-			<section class="pair" aria-labelledby="pair-title">
+				<ThemeToggle />
+			</div>
+		</header>
+
+		{#if missing.length}
+			<main class="unsupported">
 				<Plus pos="tl" /><Plus pos="tr" />
-				<p class="label">01 · Pair your phone</p>
-				<h1 id="pair-title">Scan with your phone. <span class="dim">The pages land here.</span></h1>
+				<p class="label">Unsupported browser</p>
+				<h1>
+					This browser can't run Pagedrop. <span class="dim">
+						Try Chrome, Edge, Firefox or Safari.
+					</span>
+				</h1>
+				<p class="muted">Missing: {missing.join(', ')}.</p>
+			</main>
+		{:else}
+			<main class="grid">
+				<section class="pair" aria-labelledby="pair-title">
+					<Plus pos="tl" /><Plus pos="tr" />
+					<p class="label">01 · Pair your phone</p>
+					<h1 id="pair-title">
+						Scan with your phone. <span class="dim">The pages land here.</span>
+					</h1>
 
-				<p class="status" role="status" aria-live="polite" data-testid="host-status">
-					<span class="dot {status.dot}"></span>{status.text}
-				</p>
+					<p class="status" role="status" aria-live="polite" data-testid="host-status">
+						<span class="dot {status.dot}"></span>{status.text}
+					</p>
 
-				{#if hs.s === 'starting'}
-					<div class="qr-slot skeleton" aria-hidden="true"></div>
-				{:else if hs.s === 'waiting'}
-					<div class="qr-slot">
-						<Qr text={host.phoneUrl} label="QR code that opens Pagedrop on your phone" />
-					</div>
-					<ol class="steps">
-						<li>
-							<span class="n mono">01</span>Open your phone's camera and point it at the code.
-						</li>
-						<li>
-							<span class="n mono">02</span>Tap the link. Pagedrop opens in the browser, nothing to
-							install.
-						</li>
-						<li><span class="n mono">03</span>Take photos. Each page appears here in seconds.</li>
-					</ol>
-					<div class="row">
-						<span class="mono muted" data-testid="countdown">Code expires in {countdown}</span>
-						<button class="btn" type="button" onclick={() => void host.newCode()}>New code</button>
-					</div>
-					<details class="fallback">
-						<summary>Can't scan the code?</summary>
-						<p class="muted">Open this link on your phone:</p>
-						<div class="copy">
-							<input
-								class="mono"
-								readonly
-								value={host.phoneUrl}
-								aria-label="Link for your phone"
-								data-testid="phone-url"
-							/>
-							<button class="btn" type="button" onclick={copyLink}>
-								{copied ? 'Copied' : 'Copy'}
+					{#if hs.s === 'starting'}
+						<div class="qr-slot skeleton" aria-hidden="true"></div>
+					{:else if hs.s === 'waiting'}
+						<div class="qr-slot">
+							<Qr text={host.phoneUrl} label="QR code that opens Pagedrop on your phone" />
+						</div>
+						<ol class="steps">
+							<li>
+								<span class="n mono">01</span>Open your phone's camera and point it at the code.
+							</li>
+							<li>
+								<span class="n mono">02</span>Tap the link. Pagedrop opens in the browser, nothing
+								to install.
+							</li>
+							<li><span class="n mono">03</span>Take photos. Each page appears here in seconds.</li>
+						</ol>
+						<div class="row">
+							<span class="mono muted" data-testid="countdown">Code expires in {countdown}</span>
+							<button class="btn" type="button" onclick={() => void host.newCode()}>
+								New code
 							</button>
 						</div>
-					</details>
-				{:else if hs.s === 'expired'}
-					<div class="qr-slot expired">
-						<p>This code expired.</p>
-						<button class="btn btn-primary" type="button" onclick={() => void host.newCode()}>
-							Show a new code
-						</button>
-					</div>
-				{:else if hs.s === 'connecting'}
-					<p class="muted">Setting up a direct, encrypted link between your phone and this PC.</p>
-				{:else if hs.s === 'connected' && hs.via === 'relay'}
-					<p class="muted">
-						Pages go through the Pagedrop relay, encrypted on your phone with the key from the QR
-						code. The relay can't read them and keeps nothing.
-					</p>
-					<div class="row">
-						<button class="btn" type="button" onclick={() => host.retryDirect()}>
-							Try direct again
-						</button>
-						<button class="btn" type="button" onclick={() => void host.endSession()}>
-							Disconnect phone
-						</button>
-					</div>
-				{:else if hs.s === 'connected'}
-					<p class="muted">
-						Your phone and this PC are linked directly. Pages travel between them and nowhere else.
-					</p>
-					<div class="row">
-						<button class="btn" type="button" onclick={() => void host.endSession()}>
-							Disconnect phone
-						</button>
-					</div>
-				{:else if hs.s === 'phone-lost'}
-					<p class="muted">
-						Waiting for it to come back. If it doesn't, open Pagedrop on your phone again: the same
-						tab, or scan the code again.
-					</p>
-					<div class="row">
-						<button class="btn" type="button" onclick={() => void host.endSession()}>
-							Start over with a new code
-						</button>
-					</div>
-				{:else if hs.s === 'direct-failed'}
-					<p class="muted">
-						Your phone and this PC can't reach each other directly. This happens on mobile data,
-						guest Wi-Fi and some office networks. Two ways to go on:
-					</p>
-					<ol class="choices">
-						<li>
-							<span class="n mono">A</span>
-							<div>
-								<p>
-									<strong>Same Wi-Fi.</strong> Connect your phone to the Wi-Fi this PC uses, then try
-									again.
-								</p>
-								<button class="btn" type="button" onclick={() => host.retryDirect()}>
-									Try again
+						<details class="fallback">
+							<summary>Can't scan the code?</summary>
+							<p class="muted">Open this link on your phone:</p>
+							<div class="copy">
+								<input
+									class="mono"
+									readonly
+									value={host.phoneUrl}
+									aria-label="Link for your phone"
+									data-testid="phone-url"
+								/>
+								<button class="btn" type="button" onclick={copyLink}>
+									{copied ? 'Copied' : 'Copy'}
 								</button>
 							</div>
-						</li>
-						<li>
-							<span class="n mono">B</span>
-							<div>
-								<p>
-									<strong>Use the relay.</strong> Pages go through the Pagedrop server, encrypted on your
-									phone with the key from the QR code. The server can't read them and keeps nothing. Up
-									to 1 GB per session.
-								</p>
-								<button class="btn btn-primary" type="button" onclick={() => host.useRelay()}>
-									Use the relay
-								</button>
-							</div>
-						</li>
-					</ol>
-				{:else if hs.s === 'offline' && !host.online}
-					<p class="muted">
-						This PC is offline. Pairing a phone needs the internet. Your pages, editing and export
-						still work here, and pairing starts again when you're back online.
-					</p>
-				{:else if hs.s === 'offline'}
-					<p class="muted">
-						Can't reach the pairing server. Check this PC's internet connection; Pagedrop keeps
-						trying.
-					</p>
-				{:else if hs.s === 'error'}
-					{#if hs.reason === 'other-tab'}
+						</details>
+					{:else if hs.s === 'expired'}
+						<div class="qr-slot expired">
+							<p>This code expired.</p>
+							<button class="btn btn-primary" type="button" onclick={() => void host.newCode()}>
+								Show a new code
+							</button>
+						</div>
+					{:else if hs.s === 'connecting'}
+						<p class="muted">Setting up a direct, encrypted link between your phone and this PC.</p>
+					{:else if hs.s === 'connected' && hs.via === 'relay'}
 						<p class="muted">
-							Pagedrop is open in another tab. Use that tab, or start here instead.
+							Pages go through the Pagedrop relay, encrypted on your phone with the key from the QR
+							code. The relay can't read them and keeps nothing.
 						</p>
-					{:else if hs.reason === 'expired'}
-						<p class="muted">This session is more than 6 hours old, the most one session lasts.</p>
-					{:else if hs.reason === 'room-limit'}
+						<div class="row">
+							<button class="btn" type="button" onclick={() => host.retryDirect()}>
+								Try direct again
+							</button>
+							<button class="btn" type="button" onclick={() => void host.endSession()}>
+								Disconnect phone
+							</button>
+						</div>
+					{:else if hs.s === 'connected'}
 						<p class="muted">
-							This session sent more than 1 GB through the relay, the most one session can.
+							Your phone and this PC are linked directly. Pages travel between them and nowhere
+							else.
 						</p>
-					{:else if hs.reason === 'room-full'}
-						<p class="muted">Too many devices tried to join this session.</p>
-					{:else}
-						<p class="muted">The pairing server refused this session's code.</p>
+						<div class="row">
+							<button class="btn" type="button" onclick={() => void host.endSession()}>
+								Disconnect phone
+							</button>
+						</div>
+					{:else if hs.s === 'phone-lost'}
+						<p class="muted">
+							Waiting for it to come back. If it doesn't, open Pagedrop on your phone again: the
+							same tab, or scan the code again.
+						</p>
+						<div class="row">
+							<button class="btn" type="button" onclick={() => void host.endSession()}>
+								Start over with a new code
+							</button>
+						</div>
+					{:else if hs.s === 'direct-failed'}
+						<p class="muted">
+							Your phone and this PC can't reach each other directly. This happens on mobile data,
+							guest Wi-Fi and some office networks. Two ways to go on:
+						</p>
+						<ol class="choices">
+							<li>
+								<span class="n mono">A</span>
+								<div>
+									<p>
+										<strong>Same Wi-Fi.</strong> Connect your phone to the Wi-Fi this PC uses, then try
+										again.
+									</p>
+									<button class="btn" type="button" onclick={() => host.retryDirect()}>
+										Try again
+									</button>
+								</div>
+							</li>
+							<li>
+								<span class="n mono">B</span>
+								<div>
+									<p>
+										<strong>Use the relay.</strong> Pages go through the Pagedrop server, encrypted on
+										your phone with the key from the QR code. The server can't read them and keeps nothing.
+										Up to 1 GB per session.
+									</p>
+									<button class="btn btn-primary" type="button" onclick={() => host.useRelay()}>
+										Use the relay
+									</button>
+								</div>
+							</li>
+						</ol>
+					{:else if hs.s === 'offline' && !host.online}
+						<p class="muted">
+							This PC is offline. Pairing a phone needs the internet. Your pages, editing and export
+							still work here, and pairing starts again when you're back online.
+						</p>
+					{:else if hs.s === 'offline'}
+						<p class="muted">
+							Can't reach the pairing server. Check this PC's internet connection; Pagedrop keeps
+							trying.
+						</p>
+					{:else if hs.s === 'error'}
+						{#if hs.reason === 'other-tab'}
+							<p class="muted">
+								Pagedrop is open in another tab. Use that tab, or start here instead.
+							</p>
+						{:else if hs.reason === 'expired'}
+							<p class="muted">
+								This session is more than 6 hours old, the most one session lasts.
+							</p>
+						{:else if hs.reason === 'room-limit'}
+							<p class="muted">
+								This session sent more than 1 GB through the relay, the most one session can.
+							</p>
+						{:else if hs.reason === 'room-full'}
+							<p class="muted">Too many devices tried to join this session.</p>
+						{:else}
+							<p class="muted">The pairing server refused this session's code.</p>
+						{/if}
+						<div class="row">
+							<button class="btn btn-primary" type="button" onclick={() => void host.newCode()}>
+								Start here with a new code
+							</button>
+						</div>
 					{/if}
-					<div class="row">
-						<button class="btn btn-primary" type="button" onclick={() => void host.newCode()}>
-							Start here with a new code
-						</button>
+
+					{#if host.notice}
+						<p class="notice" role="alert">{host.notice}</p>
+					{/if}
+					{#if host.ephemeral}
+						<p class="notice">
+							This browser blocks storage, so refreshing the page starts a new session.
+						</p>
+					{/if}
+				</section>
+
+				<section class="pages" aria-labelledby="pages-title">
+					<Plus pos="tl" /><Plus pos="tr" />
+					<div class="pages-head">
+						<p class="label" id="pages-title">02 · Pages</p>
+						{#if pages.pages.length}
+							<LookPicker
+								value={pages.look}
+								onChange={(m: EnhanceMode) => pages.setLook(m)}
+								label="Scan look for all pages"
+							/>
+							<p class="label" data-testid="pc-page-count">
+								{pages.pages.length}
+								{pages.pages.length === 1 ? 'page' : 'pages'}
+							</p>
+						{/if}
 					</div>
-				{/if}
-
-				{#if host.notice}
-					<p class="notice" role="alert">{host.notice}</p>
-				{/if}
-				{#if host.ephemeral}
-					<p class="notice">
-						This browser blocks storage, so refreshing the page starts a new session.
-					</p>
-				{/if}
-			</section>
-
-			<section class="pages" aria-labelledby="pages-title">
-				<Plus pos="tl" /><Plus pos="tr" />
-				<div class="pages-head">
-					<p class="label" id="pages-title">02 · Pages</p>
 					{#if pages.pages.length}
-						<LookPicker
-							value={pages.look}
-							onChange={(m: EnhanceMode) => pages.setLook(m)}
-							label="Scan look for all pages"
+						<PageGrid
+							pages={pages.pages}
+							canRetake={hs.s === 'connected'}
+							onAdjust={(id: string) => (editing = id)}
+							onRetry={(id: string) => pages.retry(id)}
+							onMove={(id: string, to: number) => pages.move(id, to)}
+							onRotate={(id: string) => pages.rotatePage(id)}
+							onRetake={(id: string) => pages.retake(id)}
+							onDelete={(id: string) => pages.deletePage(id)}
 						/>
-						<p class="label" data-testid="pc-page-count">
-							{pages.pages.length}
-							{pages.pages.length === 1 ? 'page' : 'pages'}
+					{:else}
+						<div class="empty">
+							<p>No pages yet.</p>
+							<p class="muted">
+								Take a photo on your phone and it appears here, straightened and cleaned up.
+							</p>
+						</div>
+					{/if}
+					{#if pages.repairs}
+						<p class="notice">
+							{pages.repairs === 1 ? 'A part' : `${pages.repairs} parts`} arrived damaged and
+							{pages.repairs === 1 ? 'was' : 'were'} sent again.
 						</p>
 					{/if}
-				</div>
-				{#if pages.pages.length}
-					<PageGrid
-						pages={pages.pages}
-						canRetake={hs.s === 'connected'}
-						onAdjust={(id: string) => (editing = id)}
-						onRetry={(id: string) => pages.retry(id)}
-						onMove={(id: string, to: number) => pages.move(id, to)}
-						onRotate={(id: string) => pages.rotatePage(id)}
-						onRetake={(id: string) => pages.retake(id)}
-						onDelete={(id: string) => pages.deletePage(id)}
-					/>
-				{:else}
-					<div class="empty">
-						<p>No pages yet.</p>
-						<p class="muted">
-							Take a photo on your phone and it appears here, straightened and cleaned up.
-						</p>
-					</div>
-				{/if}
-				{#if pages.repairs}
-					<p class="notice">
-						{pages.repairs === 1 ? 'A part' : `${pages.repairs} parts`} arrived damaged and
-						{pages.repairs === 1 ? 'was' : 'were'} sent again.
-					</p>
-				{/if}
-				{#if pages.ephemeral}
-					<p class="notice">This browser blocks storage, so pages are lost if you refresh.</p>
-				{/if}
-				{#if pages.pages.length}
-					<ExportPanel pages={pages.pages} />
-				{/if}
-			</section>
-		</main>
-	{/if}
-
-	{#if pages.undoable}
-		<div class="undo" role="status">
-			<span>{pages.undoable.label}</span>
-			<button class="btn" type="button" onclick={() => pages.undoDelete()}>Undo</button>
-		</div>
-	{/if}
-	<p class="visually-hidden" role="status" aria-live="polite">{pages.announcement}</p>
-
-	{#if editing && editingIndex >= 0}
-		<CornerEditor
-			page={pages.pages[editingIndex]!}
-			number={editingIndex + 1}
-			onApply={(q: Quad) => editing && pages.setCorners(editing, q)}
-			onClose={() => (editing = null)}
-		/>
-	{/if}
-
-	<footer class="foot mono" data-testid="privacy-note">
-		{#if onRelay}
-			Photos go through the Pagedrop relay, sealed with the key in the code. The relay can't read
-			them and keeps nothing.
-		{:else}
-			Photos go straight from your phone to this PC. The code holds the key; the pairing server
-			never sees it.
+					{#if pages.ephemeral}
+						<p class="notice">This browser blocks storage, so pages are lost if you refresh.</p>
+					{/if}
+					{#if pages.pages.length}
+						<ExportPanel pages={pages.pages} />
+					{/if}
+				</section>
+			</main>
 		{/if}
-	</footer>
+
+		{#if pages.undoable}
+			<div class="undo" role="status">
+				<span>{pages.undoable.label}</span>
+				<button class="btn" type="button" onclick={() => pages.undoDelete()}>Undo</button>
+			</div>
+		{/if}
+		<p class="visually-hidden" role="status" aria-live="polite">{pages.announcement}</p>
+
+		{#if editing && editingIndex >= 0}
+			<CornerEditor
+				page={pages.pages[editingIndex]!}
+				number={editingIndex + 1}
+				onApply={(q: Quad) => editing && pages.setCorners(editing, q)}
+				onClose={() => (editing = null)}
+			/>
+		{/if}
+
+		<footer class="foot mono" data-testid="privacy-note">
+			{#if onRelay}
+				Photos go through the Pagedrop relay, sealed with the key in the code. The relay can't read
+				them and keeps nothing.
+			{:else}
+				Photos go straight from your phone to this PC. The code holds the key; the pairing server
+				never sees it.
+			{/if}
+		</footer>
+	</div>
 </div>
 
 <style>
+	.page {
+		overflow-x: clip;
+	}
 	.shell {
 		max-width: 1240px;
 		margin: 0 auto;
