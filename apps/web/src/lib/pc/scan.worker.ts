@@ -71,7 +71,10 @@ async function process(
 	const t0 = performance.now();
 	const image = await decode(key, photo);
 	const size = outputSize(quad, image);
-	const page = rotate(enhance(warpPage(image, quad, size.width, size.height), mode), rotation);
+	const page = rotate(
+		enhance(warpPage(image, quad, size.width, size.height, size.trim), mode),
+		rotation
+	);
 	const [full, thumb] = await Promise.all([
 		encode(page, 0.9),
 		encode(downscale(page, THUMB_SIDE).image, 0.82)
