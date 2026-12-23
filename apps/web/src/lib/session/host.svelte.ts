@@ -7,15 +7,18 @@ import {
 	HostSession,
 	createSecret,
 	type HostState,
-	type PeerLink,
-	type PhoneInfo
+	type PhoneInfo,
+	type Transport
 } from '@pagedrop/pairing';
+import { testOptions } from '#lib/debug.js';
 import { kv } from '#lib/kv.js';
 
 interface Saved {
 	secret: string;
 	createdAt: number;
 	phone?: PhoneInfo;
+	/** The person chose the relay for this session. */
+	relay?: boolean;
 }
 
 const KEY = 'session';
@@ -28,7 +31,7 @@ export class HostController {
 	/** Storage is blocked (private mode): a refresh starts a new session. */
 	ephemeral = $state(false);
 
-	onLink: ((link: PeerLink, channel: RTCDataChannel) => void) | null = null;
+	onTransport: ((transport: Transport) => void) | null = null;
 
 	#session: HostSession | null = null;
 	#origin = '';
@@ -58,7 +61,13 @@ export class HostController {
 	}
 
 	retryDirect(): void {
+		this.notice = null;
 		this.#session?.retryDirect();
+	}
+
+	/** The person chose to send pages through the relay. */
+	useRelay(): void {
+		this.#session?.useRelay();
 	}
 
 	destroy(): void {
@@ -86,17 +95,30 @@ export class HostController {
 		const session = new HostSession({
 			signalUrl: PUBLIC_SIGNAL_URL,
 			secret: saved.secret,
-			...(saved.phone ? { phone: saved.phone } : {})
+			...(saved.phone ? { phone: saved.phone } : {}),
+			...(saved.relay ? { relay: true } : {}),
+			...(testOptions() ? { test: testOptions() } : {})
 		});
 		this.#session = session;
 		session.on('state', (s) => {
 			if (this.#session === session) this.state = s;
 		});
-		session.on('paired', (phone) => void this.#save({ ...saved, phone }));
+		session.on('paired', (phone) => {
+			saved = { ...saved, phone };
+			void this.#save(saved);
+		});
+		session.on('relay', (relay) => {
+			saved = { ...saved, relay };
+			void this.#save(saved);
+		});
+		session.on('still-relay', () => {
+			this.notice =
+				'Still no direct path between your phone and this PC. Pages keep going through the relay.';
+		});
 		session.on('refused', (phone) => {
 			this.notice = `${phone.label} tried to join and was turned away. One phone per session.`;
 		});
-		session.on('link', ({ link, channel }) => this.onLink?.(link, channel));
+		session.on('transport', (t) => this.onTransport?.(t));
 		await session.start();
 	}
 }

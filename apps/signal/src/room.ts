@@ -8,6 +8,7 @@ import {
 	CloseCode,
 	MAX_FRAME_BYTES,
 	PEER_ID_BYTES,
+	type ErrorCode,
 	type PeerInfo,
 	type ServerNotice,
 	isPeerId,
@@ -19,8 +20,12 @@ import { fromHex, toHex } from '@pagedrop/pairing/bytes';
 const MAX_SOCKETS = 6;
 /** Total bytes a room may forward while awake. Caps abuse of the relay. */
 const MAX_ROOM_BYTES = 1_000_000_000;
-/** A room closes this long after it was created. */
+/** A room closes this long after it was created, and stays closed. */
 const ROOM_LIFETIME_MS = 6 * 60 * 60 * 1000;
+/** An expired room forgets even that it existed after this. */
+const FORGET_AFTER_MS = 24 * 60 * 60 * 1000;
+/** Save the byte count this often, not on every frame. */
+const SAVE_EVERY_BYTES = 8_000_000;
 
 export class Room extends DurableObject<Env> {
 	#forwarded = 0;
@@ -29,6 +34,8 @@ export class Room extends DurableObject<Env> {
 		super(ctx, env);
 		// Answer keepalives without waking the object.
 		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+		// Kept in storage so letting the room sleep doesn't reset its byte budget.
+		this.#forwarded = ctx.storage.kv.get<number>('forwarded') ?? 0;
 	}
 
 	override async fetch(request: Request): Promise<Response> {
@@ -41,6 +48,14 @@ export class Room extends DurableObject<Env> {
 
 		if (!isRole(role) || !isPeerId(id)) {
 			this.#reject(server, 'bad-request', CloseCode.BadRequest);
+			return new Response(null, { status: 101, webSocket: client });
+		}
+		if (this.ctx.storage.kv.get<boolean>('expired')) {
+			this.#reject(server, 'expired', CloseCode.Expired);
+			return new Response(null, { status: 101, webSocket: client });
+		}
+		if (this.#forwarded > MAX_ROOM_BYTES) {
+			this.#reject(server, 'room-limit', CloseCode.RoomLimit);
 			return new Response(null, { status: 101, webSocket: client });
 		}
 
@@ -83,8 +98,13 @@ export class Room extends DurableObject<Env> {
 			safeClose(ws, 1009, 'frame size');
 			return;
 		}
+		const before = this.#forwarded;
 		this.#forwarded += message.byteLength;
+		if (Math.floor(before / SAVE_EVERY_BYTES) !== Math.floor(this.#forwarded / SAVE_EVERY_BYTES)) {
+			this.ctx.storage.kv.put('forwarded', this.#forwarded);
+		}
 		if (this.#forwarded > MAX_ROOM_BYTES) {
+			this.ctx.storage.kv.put('forwarded', this.#forwarded);
 			for (const s of this.#live()) {
 				send(s, { t: 'error', code: 'room-limit' });
 				safeClose(s, CloseCode.RoomLimit, 'room limit');
@@ -113,11 +133,17 @@ export class Room extends DurableObject<Env> {
 		safeClose(ws, 1011, 'error');
 	}
 
-	override alarm(): void {
+	override async alarm(): Promise<void> {
+		if (this.ctx.storage.kv.get<boolean>('expired')) {
+			await this.ctx.storage.deleteAll();
+			return;
+		}
+		this.ctx.storage.kv.put('expired', true);
 		for (const ws of this.ctx.getWebSockets()) {
 			send(ws, { t: 'error', code: 'expired' });
 			safeClose(ws, CloseCode.Expired, 'expired');
 		}
+		await this.ctx.storage.setAlarm(Date.now() + FORGET_AFTER_MS);
 	}
 
 	#left(ws: WebSocket): void {
@@ -136,7 +162,7 @@ export class Room extends DurableObject<Env> {
 		});
 	}
 
-	#reject(ws: WebSocket, code: 'bad-request' | 'room-full', closeCode: number): void {
+	#reject(ws: WebSocket, code: ErrorCode, closeCode: number): void {
 		ws.serializeAttachment(null);
 		send(ws, { t: 'error', code });
 		safeClose(ws, closeCode, code);

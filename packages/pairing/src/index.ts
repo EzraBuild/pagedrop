@@ -7,4 +7,5 @@ export * from './peer';
 export * from './session';
 export * from './transfer';
 export * from './channel';
+export * from './transport';
 export { Emitter } from './emitter';

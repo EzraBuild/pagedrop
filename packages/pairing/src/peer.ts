@@ -29,6 +29,8 @@ export interface PeerLinkOptions {
 	role: Role;
 	send: (msg: SignalMessage) => void;
 	iceServers?: RTCIceServer[];
+	/** 'relay' with no TURN servers gathers nothing: tests use it to make the direct link fail. */
+	iceTransportPolicy?: RTCIceTransportPolicy;
 }
 
 /** Public STUN only. No TURN: if a direct path can't be found, the app offers the relay. */
@@ -50,7 +52,10 @@ export class PeerLink extends Emitter<PeerEvents> {
 	constructor(opts: PeerLinkOptions) {
 		super();
 		this.#opts = opts;
-		this.pc = new RTCPeerConnection({ iceServers: opts.iceServers ?? DEFAULT_ICE_SERVERS });
+		this.pc = new RTCPeerConnection({
+			iceServers: opts.iceServers ?? DEFAULT_ICE_SERVERS,
+			...(opts.iceTransportPolicy ? { iceTransportPolicy: opts.iceTransportPolicy } : {})
+		});
 		this.pc.onicecandidate = (e) => {
 			if (e.candidate) this.log.push(`local ${describeCandidate(e.candidate.candidate)}`);
 			opts.send({ k: 'ice', c: e.candidate?.toJSON() ?? null });
