@@ -34,7 +34,7 @@ export function deviceLabel(ua: string = navigator.userAgent): string {
  * recognised as the same phone. Keyed by a short prefix of the secret.
  */
 export function deviceIdFor(secret: string): string {
-	const key = `pagedrop:device:${secret.slice(0, 8)}`;
+	const key = deviceKey(secret.slice(0, 8));
 	try {
 		const existing = localStorage.getItem(key);
 		if (existing && /^[0-9a-f]{32}$/.test(existing)) return existing;
@@ -46,3 +46,14 @@ export function deviceIdFor(secret: string): string {
 		return randomHex(16);
 	}
 }
+
+/** Forgets the phone's ID for a session, by its storage id (the secret's first 8 characters). */
+export function forgetDevice(sid: string): void {
+	try {
+		localStorage.removeItem(deviceKey(sid));
+	} catch {
+		// Storage blocked: nothing was kept.
+	}
+}
+
+const deviceKey = (sid: string) => `pagedrop:device:${sid}`;

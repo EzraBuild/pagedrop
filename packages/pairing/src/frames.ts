@@ -32,6 +32,12 @@ export const CloseCode = {
 	Expired: 4010
 } as const;
 
+/**
+ * A room closes this long after it was created, and stays closed. The phone
+ * also uses it: pages kept for a session older than this can never be sent.
+ */
+export const ROOM_LIFETIME_MS = 6 * 60 * 60 * 1000;
+
 export const PEER_ID_BYTES = 8;
 export const MAX_FRAME_BYTES = 256 * 1024;
 

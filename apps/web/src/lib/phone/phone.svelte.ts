@@ -47,6 +47,8 @@ export class PhoneController {
 	ephemeral = $state(false);
 	/** The PC asked to shoot this page again. */
 	retakeRequest = $state<string | null>(null);
+	/** The session ended and its photos were deleted from this phone (or couldn't be). */
+	cleared = $state<{ count: number; unsent: number; failed: boolean } | null>(null);
 
 	session: GuestSession | null = null;
 	/** Test hook: drop the connection once this many bytes of a full photo went out. */
@@ -56,6 +58,8 @@ export class PhoneController {
 	#outbox = new Outbox();
 	#transport: Transport | null = null;
 	#seq = 0;
+	/** The session is over and its photos are gone: keep nothing more. */
+	#wiped = false;
 
 	constructor() {
 		this.#outbox.on('progress', ({ id, part, sent, size }) => {
@@ -113,10 +117,13 @@ export class PhoneController {
 		}
 		this.#store = new PhoneStore(secret);
 		try {
+			await this.#store.hold();
 			const stored = await this.#store.load();
 			this.pages = stored.map((p) => this.#toPage(p));
 			this.#seq = stored.reduce((m, p) => Math.max(m, p.seq), 0);
 			for (const p of stored) this.#outbox.add(outboxPage(p));
+			// Photos other sessions left that no PC can ask for any more: delete them.
+			void this.#store.sweep().catch(() => {});
 		} catch {
 			this.ephemeral = true;
 		}
@@ -127,7 +134,11 @@ export class PhoneController {
 			...(testOptions() ? { test: testOptions() } : {})
 		});
 		this.session = session;
-		session.on('state', (s) => (this.view = s));
+		session.on('state', (s) => {
+			this.view = s;
+			// The PC ended the session, or its room closed: no PC will ask for these photos again.
+			if (s.s === 'ended' || (s.s === 'error' && s.reason === 'expired')) void this.#wipe();
+		});
 		session.on('transport', (transport) => {
 			const ch = transport.connect({
 				onMessage: (m) => this.#outbox.handle(m),
@@ -150,6 +161,7 @@ export class PhoneController {
 	async addFiles(files: ArrayLike<File>, replaces?: string): Promise<void> {
 		this.error = null;
 		for (const file of Array.from(files)) {
+			if (this.#wiped) return;
 			if (this.pages.length >= MAX_PAGES && !replaces) {
 				this.error = `That's ${MAX_PAGES} pages, the most for one session. Export them on your PC, then start a new session.`;
 				return;
@@ -161,6 +173,7 @@ export class PhoneController {
 					sha256Hex(await photo.preview.arrayBuffer()),
 					sha256Hex(await photo.full.arrayBuffer())
 				]);
+				if (this.#wiped) return;
 				const stored: StoredPage = {
 					id: randomHex(16),
 					seq: ++this.#seq,
@@ -224,6 +237,28 @@ export class PhoneController {
 		await this.#persistRemove(id);
 	}
 
+	/** Deletes every photo of this session from the phone: the screen, the outbox and storage. */
+	async #wipe(): Promise<void> {
+		if (this.#wiped) return;
+		this.#wiped = true;
+		const count = this.pages.length;
+		const unsent = this.pages.filter((p) => !p.delivered).length;
+		for (const p of this.pages) {
+			URL.revokeObjectURL(p.url);
+			this.#outbox.forget(p.id);
+		}
+		this.pages = [];
+		this.retakeRequest = null;
+		let failed = false;
+		try {
+			await this.#store?.wipe();
+		} catch {
+			// Storage that was blocked all along holds nothing; storage that fails now might.
+			failed = !this.ephemeral;
+		}
+		if (count || failed) this.cleared = { count, unsent, failed };
+	}
+
 	destroy(): void {
 		this.session?.close();
 		for (const p of this.pages) URL.revokeObjectURL(p.url);
@@ -252,7 +287,7 @@ export class PhoneController {
 	}
 
 	async #persist(page: StoredPage, order: string[]): Promise<void> {
-		if (this.ephemeral || !this.#store) return;
+		if (this.ephemeral || this.#wiped || !this.#store) return;
 		try {
 			await this.#store.put(page, order);
 		} catch {
@@ -261,7 +296,7 @@ export class PhoneController {
 	}
 
 	async #persistRemove(id: string): Promise<void> {
-		if (this.ephemeral || !this.#store) return;
+		if (this.ephemeral || this.#wiped || !this.#store) return;
 		try {
 			await this.#store.remove(id, this.#order());
 		} catch {

@@ -88,6 +88,8 @@ interface Stored {
 const INDEX = 'pc:pages';
 const LOOK = 'pc:look';
 const DROPPED = 'pc:dropped';
+/** Pages deleted but still in their undo window. Leaving the page ends the window. */
+const PENDING = 'pc:pending-delete';
 /** How long a deleted page can be brought back. */
 export const UNDO_MS = 6000;
 const MODES: EnhanceMode[] = ['color', 'gray', 'bw', 'original'];
@@ -102,12 +104,14 @@ export class PagesController {
 	look = $state<EnhanceMode>('color');
 	/** Text for a polite live region (e.g. "Page 3 moved to position 1"). */
 	announcement = $state('');
-	/** The page that was just deleted and can still be brought back. */
-	undoable = $state<{ id: string; label: string } | null>(null);
+	/** What was just deleted (one page, or all of them) and can still be brought back. */
+	undoable = $state<{ label: string } | null>(null);
 
 	readonly inbox = new Inbox();
-	#pendingDelete: { page: PcPage; index: number; timer: ReturnType<typeof setTimeout> } | null =
-		null;
+	#pendingDelete: {
+		items: { page: PcPage; index: number }[];
+		timer: ReturnType<typeof setTimeout>;
+	} | null = null;
 	#scanner = new Scanner();
 	#transport: Transport | null = null;
 	#queue: string[] = [];
@@ -143,7 +147,19 @@ export class PagesController {
 			const look = await kv.get<EnhanceMode>(LOOK);
 			if (look && MODES.includes(look)) this.look = look;
 			for (const id of (await kv.get<string[]>(DROPPED)) ?? []) this.inbox.dropped.add(id);
-			const ids = (await kv.get<string[]>(INDEX)) ?? [];
+			let ids = (await kv.get<string[]>(INDEX)) ?? [];
+			// Deletes still in their undo window when the page was left are final now.
+			const pending = (await kv.get<string[]>(PENDING)) ?? [];
+			if (pending.length) {
+				for (const id of pending) this.inbox.dropped.add(id);
+				ids = ids.filter((id) => !pending.includes(id));
+				await kv.batch([
+					...pending.map((id) => ({ del: pageKey(id) })),
+					{ set: DROPPED, value: [...this.inbox.dropped] },
+					{ set: INDEX, value: ids },
+					{ del: PENDING }
+				]);
+			}
 			const stored = (await Promise.all(ids.map((id) => kv.get<Stored>(pageKey(id))))).filter(
 				(s): s is Stored => !!s
 			);
@@ -281,14 +297,32 @@ export class PagesController {
 		this.#commitDelete();
 		const [page] = this.pages.splice(index, 1);
 		this.#queue = this.#queue.filter((q) => q !== id);
-		const label = `Page ${index + 1} deleted`;
-		this.undoable = { id, label };
+		this.#holdForUndo([{ page: page!, index }], `Page ${index + 1} deleted`);
+	}
+
+	/**
+	 * Takes every page out, to start the next document clean. Undo brings them
+	 * back for a few seconds; after that they are deleted here and on the phone.
+	 */
+	clearAll(): void {
+		this.#commitDelete();
+		const count = this.pages.length;
+		if (!count) return;
+		const items = this.pages.map((page, index) => ({ page, index }));
+		this.pages = [];
+		this.#queue = [];
+		this.#holdForUndo(items, count === 1 ? 'Page cleared' : `All ${count} pages cleared`);
+	}
+
+	#holdForUndo(items: { page: PcPage; index: number }[], label: string): void {
+		this.undoable = { label };
 		this.announcement = label;
-		this.#pendingDelete = {
-			page: page!,
-			index,
-			timer: setTimeout(() => this.#commitDelete(), UNDO_MS)
-		};
+		this.#pendingDelete = { items, timer: setTimeout(() => this.#commitDelete(), UNDO_MS) };
+		// Saved now, so a refresh or a closed tab can't bring the pages back.
+		kv.set(
+			PENDING,
+			items.map(({ page }) => page.id)
+		).catch(() => (this.ephemeral = true));
 	}
 
 	undoDelete(): void {
@@ -297,30 +331,42 @@ export class PagesController {
 		clearTimeout(pending.timer);
 		this.#pendingDelete = null;
 		this.undoable = null;
-		this.pages.splice(Math.min(pending.index, this.pages.length), 0, pending.page);
-		this.announcement = `Page ${pending.index + 1} restored`;
-		if (pending.page.full && pending.page.state !== 'done') this.#enqueue(pending.page.id);
+		kv.del(PENDING).catch(() => (this.ephemeral = true));
+		for (const { page, index } of pending.items) {
+			// Parts that finished arriving during the undo window.
+			const got = this.inbox.pages.get(page.id);
+			if (got?.preview && !page.previewUrl) page.previewUrl = URL.createObjectURL(got.preview);
+			if (got?.full && !page.full) {
+				page.full = got.full;
+				page.received = page.size;
+			}
+			this.pages.splice(Math.min(index, this.pages.length), 0, page);
+			if (page.full && page.state !== 'done') this.#enqueue(page.id);
+		}
+		const [first] = pending.items;
+		this.announcement =
+			pending.items.length === 1 && first
+				? `Page ${first.index + 1} restored`
+				: `${pending.items.length} pages restored`;
 	}
 
-	/** Make a pending delete final: forget the page and tell the phone. */
+	/** Make a pending delete final: forget the pages here and tell the phone. */
 	#commitDelete(): void {
 		const pending = this.#pendingDelete;
 		if (!pending) return;
 		clearTimeout(pending.timer);
 		this.#pendingDelete = null;
 		this.undoable = null;
-		const { page } = pending;
-		this.#revoke(page);
-		this.inbox.drop(page.id);
-		void (async () => {
-			try {
-				await kv.del(pageKey(page.id));
-				await kv.set(DROPPED, [...this.inbox.dropped]);
-				await this.#saveIndex();
-			} catch {
-				this.ephemeral = true;
-			}
-		})();
+		for (const { page } of pending.items) {
+			this.#revoke(page);
+			this.inbox.drop(page.id);
+		}
+		kv.batch([
+			...pending.items.map(({ page }) => ({ del: pageKey(page.id) })),
+			{ set: DROPPED, value: [...this.inbox.dropped] },
+			{ set: INDEX, value: this.pages.map((p) => p.id) },
+			{ del: PENDING }
+		]).catch(() => (this.ephemeral = true));
 	}
 
 	async #saveIndex(): Promise<void> {

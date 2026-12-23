@@ -145,6 +145,28 @@
 		<div class="state" role="status" aria-live="polite" data-testid="phone-status">
 			<p class="title"><span class="dot {copy.dot}"></span>{copy.title}</p>
 			{#if copy.body}<p class="muted">{copy.body}</p>{/if}
+			{#if phone.cleared}
+				{@const c = phone.cleared}
+				<div class="cleared" data-testid="phone-cleared">
+					{#if c.failed}
+						<p>This phone's storage couldn't be cleared.</p>
+						<p class="muted">
+							To remove the photos, clear this site's data in your browser settings.
+						</p>
+					{:else}
+						<p>Your photos were removed from this phone.</p>
+						{#if c.unsent}
+							<p class="muted">
+								{c.unsent === c.count
+									? c.count === 1
+										? "It hadn't reached your PC yet."
+										: 'None of them had reached your PC yet.'
+									: `${c.unsent} of ${c.count} hadn't reached your PC yet.`}
+							</p>
+						{/if}
+					{/if}
+				</div>
+			{/if}
 		</div>
 		{#if view.s === 'direct-failed'}
 			<div class="choices">
@@ -422,6 +444,13 @@
 		height: 72px;
 		background: var(--card);
 		border: 1px dashed var(--line-strong);
+	}
+	.cleared {
+		display: grid;
+		gap: 4px;
+		margin-top: 8px;
+		padding-top: 12px;
+		border-top: 1px solid var(--line);
 	}
 	.request {
 		display: grid;

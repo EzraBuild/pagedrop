@@ -12,7 +12,7 @@
 		pageImage
 	} from '#lib/pc/export.js';
 
-	let { pages }: { pages: PcPage[] } = $props();
+	let { pages, onClearAll }: { pages: PcPage[]; onClearAll: () => void } = $props();
 
 	const PREFS = 'pagedrop:export';
 	let size = $state<PageSize>('auto');
@@ -213,6 +213,24 @@
 		Text reading runs on this computer. The first time, it loads about 7 MB from this site (the
 		reader and English); Amharic adds 2.4 MB. After that it works offline.
 	</p>
+
+	<div class="finish">
+		<p class="muted small">
+			Finished with these pages? Clear them from this computer and from your phone.
+		</p>
+		<button
+			class="btn"
+			type="button"
+			disabled={busy}
+			onclick={() => {
+				message = null;
+				onClearAll();
+			}}
+			data-testid="clear-all"
+		>
+			Clear all pages
+		</button>
+	</div>
 </section>
 
 <style>
@@ -258,6 +276,15 @@
 	}
 	.small {
 		font-size: 13px;
+	}
+	.finish {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding-top: 14px;
+		border-top: 1px solid var(--line);
 	}
 	.ok {
 		color: var(--accent);
