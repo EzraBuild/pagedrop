@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { defineConfig } from 'vitest/config';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -17,7 +18,17 @@ const modeArg = process.argv.indexOf('--mode');
 const lan = modeArg >= 0 && process.argv[modeArg + 1] === 'lan';
 const lanPlugins = lan ? [(await import('@vitejs/plugin-basic-ssl')).default()] : [];
 
+/**
+ * The OCR engine is served from a folder named for its versions (see scripts/vendor-ocr.mjs),
+ * so the offline cache can keep it across deploys and never mixes two versions.
+ */
+const require = createRequire(import.meta.url);
+const ocrVersion = ['tesseract.js', '@tesseract.js-data/eng', '@tesseract.js-data/amh']
+	.map((name) => (require(`${name}/package.json`) as { version: string }).version)
+	.join('-');
+
 export default defineConfig({
+	define: { __OCR_BASE__: JSON.stringify(`/vendor/ocr-${ocrVersion}`) },
 	plugins: [
 		...lanPlugins,
 		sveltekit({

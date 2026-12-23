@@ -12,12 +12,14 @@
 		"build": "node scripts/vendor-ocr.mjs && vite build",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
-		"typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+		"typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsc -p src/service-worker/tsconfig.json",
 		"test": "vitest run",
 		"test:e2e": "playwright test --project=chromium --project=firefox --project=webkit",
 		"test:spike": "playwright test --project=spike",
 		"dev:lan": "node scripts/vendor-ocr.mjs && vite dev --mode lan --host 0.0.0.0",
-		"shots": "playwright test --project=shots"
+		"shots": "playwright test --project=shots",
+		"size": "node scripts/first-load.mjs",
+		"icons": "node scripts/icons.mjs"
 	},
 	"devDependencies": {
 		"@fontsource/noto-sans-ethiopic": "^5.3.1",

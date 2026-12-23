@@ -30,6 +30,9 @@ export class HostController {
 	notice = $state<string | null>(null);
 	/** Storage is blocked (private mode): a refresh starts a new session. */
 	ephemeral = $state(false);
+	/** The browser's own view of the network; pairing needs it, the rest of the app doesn't. */
+	online = $state(true);
+	#onOnline = () => (this.online = navigator.onLine);
 
 	onTransport: ((transport: Transport) => void) | null = null;
 
@@ -38,6 +41,9 @@ export class HostController {
 
 	async init(origin: string): Promise<void> {
 		this.#origin = origin;
+		this.online = navigator.onLine;
+		addEventListener('online', this.#onOnline);
+		addEventListener('offline', this.#onOnline);
 		let saved: Saved | undefined;
 		try {
 			saved = await kv.get<Saved>(KEY);
@@ -71,6 +77,8 @@ export class HostController {
 	}
 
 	destroy(): void {
+		removeEventListener('online', this.#onOnline);
+		removeEventListener('offline', this.#onOnline);
 		this.#session?.close();
 	}
 
