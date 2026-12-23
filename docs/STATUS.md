@@ -27,12 +27,16 @@ Six free web tools already do QR-paired phone-to-PC scanning with no app or acco
 - #10 Export: a PDF with a hidden text layer, so it can be searched and copied from, in English, Amharic or both (Tesseract runs on the PC in its own worker, from files this site serves; nothing goes to a CDN). Page size auto (A4 or Letter from the page's shape; receipts keep their length), A4 or Letter. Progress and Cancel. One page as JPG or PNG, or copied to the clipboard. The test reads the exported PDF back and finds the English sentence and an Amharic line.
 - #11 Fallback: if no direct path is found within 10 seconds, both screens say so and offer two ways on: join the same Wi-Fi and try again, or use the relay. The relay carries the same transfer through the signaling server, every message sealed with the key from the QR code, so the server can't read pages and keeps none. It is only used when the person chooses it (on the PC or the phone); the choice lasts for that session, survives a PC refresh, and "Try direct again" moves back to the direct link if it now works. Limits: 1 GB and 6 hours per session, counted in storage so they hold when a room sleeps; an expired room refuses new connections. The test forces the direct link to fail and sends pages through the relay, including after a PC refresh.
 - #12 Install and offline: a web app manifest with icons (Chrome reports no installability errors). A service worker caches every page and the scripts each page starts with when it installs, and caches the scan worker, PDF writer and OCR engine the first time they're used. They're kept across deploys while unchanged, because the OCR files live in a folder named for their versions. After one visit, the PC reloads offline with its pages, editing and export (searchable text included); pairing says plainly it needs the internet. First load, gzipped, measured in CI: 94 KB for `/`, 122 KB for `/app`, 108 KB for `/p` (budget 300 KB; about half is the Geist fonts).
-- #13 End-to-end tests (in review): one journey test runs the whole flow in Chromium, Firefox and WebKit. It pairs, captures with the camera and from the library, transfers, straightens, reorders, and exports a searchable PDF whose first page is the page moved there. Firefox runs it through the relay, because Playwright's Firefox can't make direct links in CI. The edge cases each have their own test: code expired, a second phone, a drop mid-photo (direct link and relay, phone side and PC side), PC refresh, relay fallback, 30 pages, offline. Writing the relay drop test found a bug: after the phone's connection dropped, a relayed session thought it was still connected and never resumed. Fixed in the same PR.
+- #13 End-to-end tests: one journey test runs the whole flow in Chromium, Firefox and WebKit. It pairs, captures with the camera and from the library, transfers, straightens, reorders, and exports a searchable PDF whose first page is the page moved there. Firefox runs it through the relay, because Playwright's Firefox can't make direct links in CI. The edge cases each have their own test: code expired, a second phone, a drop mid-photo (direct link and relay, phone side and PC side), PC refresh, relay fallback, 30 pages, offline. Writing the relay drop test found a bug: after the phone's connection dropped, a relayed session thought it was still connected and never resumed. Fixed in the same PR.
+- #14 Landing page, README and launch drafts (in review). The landing page at `/` shows the real app: its pictures are taken from the running app by `e2e/shots/landing.shots.ts`. It covers how it works, what's different, a plain "what goes where" privacy table, measured quality and an FAQ. Checked at 1440, 1024 and 390 px in both themes with no console errors, failed requests or sideways scrolling. The README covers how it works, privacy, local setup and deploy. `docs/launch/` holds a 10-second GIF recorded from the real app, plus drafts for Show HN, Reddit, Product Hunt and X. Nothing has been posted.
 - CI: Playwright browsers cached, install retried when it hangs (#25).
 
 ## Not done
 
-- #14. See the [v1 milestone](https://github.com/EzraBuild/pagedrop/milestone/1).
+- v1's 14 issues are built. Two follow-ups found along the way:
+  - [#32](https://github.com/EzraBuild/pagedrop/issues/32): clear pages. The phone keeps a session's photos in browser storage after the session ends, and the PC has no "clear all".
+  - [#33](https://github.com/EzraBuild/pagedrop/issues/33): straightened pages keep a thin dark line along one or two edges.
+- The definition-of-done items only Ezra can do are below: the real-photo score and the real-device run.
 
 ## Risks
 
@@ -48,8 +52,13 @@ Six free web tools already do QR-paired phone-to-PC scanning with no app or acco
 
 - **Shoot 30 real test photos** into `testdata/real/` (kept out of git), as JPEG (on iPhone: Settings > Camera > Formats > Most Compatible). Mix dark and light tables, hard shadows, curled pages, receipts (some long), landscape pages, low light.
 - **Run the real-device test** from iPhone Safari and Android Chrome to Chrome, Edge and Firefox on the PC: [spikes/01-transfer.md](spikes/01-transfer.md#real-device-test-ezra).
-- **Before going public**: pick an open-source licence, create a free Cloudflare account for the signaling server, and approve deploys.
-- **Reconnect Claude in Chrome** if you want UI checks done in your browser; until then I use Playwright screenshots.
+- **Before going public**:
+  - Pick an open-source licence. Until there's a `LICENSE`, "open source" on the landing page isn't true.
+  - Make the repo public.
+  - Create a free Cloudflare account. Put `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in `.env.local` (README, "Deploy"). Set `ALLOWED_ORIGINS` to the site's address and add the rate-limiting rule.
+  - Approve the deploys.
+- **Before posting the launch drafts**: work through the checklist in [launch/README.md](launch/README.md). Read each subreddit's rules yourself; my tools can't open Reddit.
+- **Claude in Chrome** now connects, but it runs where it can't reach this machine's `localhost`, so UI checks still use Playwright screenshots (in `docs/screenshots/`). Once the site is deployed, I can check it in your browser.
 
 ## Candidates for a shared package with lenso
 
