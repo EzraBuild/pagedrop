@@ -21,11 +21,12 @@ Six free web tools already do QR-paired phone-to-PC scanning with no app or acco
 - #4 Pairing: `/app` shows a QR code; the phone opens `/p`, which takes the code out of the address bar. One phone per session (others are turned away), codes expire after 10 minutes, a PC refresh keeps the session. Every state has its own screen; screenshots in [screenshots/](screenshots/).
 - #5 Phone capture: native camera (full resolution, no permission prompt) or photo library; JPEGs sent untouched, HEIC and very large photos converted on the phone; retake, delete, page counter; pages kept on the phone until the PC has them. Capture works before the PC connects.
 - #6 Transfer: the PC pulls pages from the phone over the direct link: a small preview first (a 12 MP photo shows on the PC in about 0.7 s in tests), then the full photo in chunks with backpressure, SHA-256 checked, re-fetched if damaged. After a drop the phone re-announces and only the missing bytes are sent. Pages survive a refresh on both sides (stored as ArrayBuffers so Safari Private Browsing works). Tested with 30 pages.
-- #7 Straightening (in review): pages are found and straightened in a Web Worker on the PC (12 MP in 0.8-2.0 s on this slow dev machine), at their real proportions (snapped to A4/Letter within 3%). Corner editor with drag, arrow keys, magnifier, reset and whole-photo. Pages cut off by the frame use the frame as that side. In-browser test: 5 synthetic photos, all corners within 2%.
+- #7 Straightening: pages are found and straightened in a Web Worker on the PC (12 MP in 0.8-2.0 s on this slow dev machine), at their real proportions (snapped to A4/Letter within 3%). Corner editor with drag, arrow keys, magnifier, reset and whole-photo. Pages cut off by the frame use the frame as that side. In-browser test: 5 synthetic photos, all corners within 2%.
+- #8 Scan look (in review): Colour, Grayscale, Black & white and Original. Shadows and uneven light are removed in every mode by estimating the paper colour (a closing on a small copy, so hard shadow edges leave no line) and dividing by it; B&W thresholds each pixel against its neighbourhood so faint pencil survives. One look for all pages, remembered. Known: a small grey wedge can remain where a shadow meets a page corner.
 
 ## Not done
 
-- #8 to #14. See the [v1 milestone](https://github.com/EzraBuild/pagedrop/milestone/1).
+- #9 to #14. See the [v1 milestone](https://github.com/EzraBuild/pagedrop/milestone/1).
 
 ## Risks
 
