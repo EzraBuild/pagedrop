@@ -216,6 +216,12 @@ export class HostSession extends Emitter<HostEvents> {
 		if (this.#phonePeer && this.phone) this.#connect(this.#phonePeer, this.phone);
 	}
 
+	/** Test hook: drop the connection that carries pages, as a network blip would. */
+	dropConnection(): void {
+		if (this.#relay) this.#room?.dropSocket();
+		else this.link?.close();
+	}
+
 	/** The person chose to send pages through the relay. */
 	useRelay(): void {
 		if (!this.#phonePeer || !this.phone || this.#relay) return;
@@ -276,7 +282,22 @@ export class HostSession extends Emitter<HostEvents> {
 		const relay = new RelayTransport(this.#secure!, peer);
 		this.#relay = relay;
 		relay.onClose(() => {
-			if (this.#relay === relay) this.#relay = null;
+			// Stopped on purpose (#stopRelay clears #relay first): nothing more to do.
+			if (this.#relay !== relay) return;
+			// It closed itself: a send failed because this PC's socket dropped.
+			this.#relay = null;
+			if (this.#closed || this.state.s !== 'connected' || this.state.via !== 'relay') return;
+			this.#set({ s: 'phone-lost', phone });
+			// If the socket is still fine (the failure was something else), offer the relay again.
+			setTimeout(() => {
+				if (
+					!this.#closed &&
+					!this.#relay &&
+					this.#phonePeer === peer &&
+					this.#room?.state === 'open'
+				)
+					this.#startRelay(peer, phone);
+			}, 800);
 		});
 		this.#set({ s: 'connected', phone, via: 'relay' });
 		this.emit('transport', relay);
@@ -472,6 +493,12 @@ export class GuestSession extends Emitter<GuestEvents> {
 		this.#room?.close();
 	}
 
+	/** Test hook: drop the connection that carries pages, as a network blip would. */
+	dropConnection(): void {
+		if (this.#relay) this.#room?.dropSocket();
+		else this.link?.close();
+	}
+
 	/** Ask the PC to try the direct link again (e.g. after joining the same Wi-Fi). */
 	retry(): void {
 		if (!this.#host) return;
@@ -505,7 +532,16 @@ export class GuestSession extends Emitter<GuestEvents> {
 		const relay = new RelayTransport(this.#secure!, host);
 		this.#relay = relay;
 		relay.onClose(() => {
-			if (this.#relay === relay) this.#relay = null;
+			// Stopped on purpose (#stopRelay clears #relay first): nothing more to do.
+			if (this.#relay !== relay) return;
+			// It closed itself: a send failed because the phone's socket dropped. Leave
+			// "connected" so the room's reconnect says hello again, and try shortly in
+			// case the PC is still reachable.
+			this.#relay = null;
+			if (this.#done || this.state.s !== 'connected' || this.state.via !== 'relay') return;
+			this.#set({ s: 'reconnecting' });
+			clearTimeout(this.#retryTimer);
+			this.#retryTimer = setTimeout(() => this.#hello(), 800);
 		});
 		this.#set({ s: 'connected', via: 'relay' });
 		this.emit('transport', relay);

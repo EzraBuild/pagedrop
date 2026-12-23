@@ -10,7 +10,7 @@ import {
 	type PhoneInfo,
 	type Transport
 } from '@pagedrop/pairing';
-import { testOptions } from '#lib/debug.js';
+import { debugOn, testOptions } from '#lib/debug.js';
 import { kv } from '#lib/kv.js';
 
 interface Saved {
@@ -108,6 +108,12 @@ export class HostController {
 			...(testOptions() ? { test: testOptions() } : {})
 		});
 		this.#session = session;
+		if (debugOn()) {
+			// Test hook: lets browser tests drop this PC's connection mid-transfer.
+			(window as unknown as { __pagedropPc: unknown }).__pagedropPc = {
+				drop: () => session.dropConnection()
+			};
+		}
 		session.on('state', (s) => {
 			if (this.#session === session) this.state = s;
 		});

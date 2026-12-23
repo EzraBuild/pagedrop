@@ -1,49 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { type Browser, devices, expect, test } from '@playwright/test';
-import type { TestPhoto } from './fixtures';
+import { devices, expect, test } from '@playwright/test';
+import { AMHARIC, textPagePhoto } from './fixtures';
 import { pcContext } from './helpers';
 
 test.skip(
 	({ browserName }) => browserName === 'firefox',
 	"Playwright's Firefox gathers no ICE candidates in CI."
 );
-
-const require = createRequire(import.meta.url);
-const ENGLISH = 'The quick brown fox jumps over the lazy dog';
-/** Tesseract reads this line exactly; ኢትዮጵያ above it often comes out as አትዮጵያ (ኢ and አ look alike). */
-const AMHARIC = 'ሰላም ለዓለም';
-
-/** A photo of a real A4-shaped page with English and Amharic text, tilted on a dark table. */
-async function textPagePhoto(browser: Browser): Promise<TestPhoto> {
-	const font = readFileSync(
-		require.resolve('@fontsource/noto-sans-ethiopic/files/noto-sans-ethiopic-ethiopic-400-normal.woff2')
-	).toString('base64');
-	const page = await browser.newPage({ viewport: { width: 1600, height: 1200 } });
-	await page.setContent(`<!doctype html><html><head><style>
-		@font-face { font-family: Eth; src: url(data:font/woff2;base64,${font}) format('woff2'); }
-		body { margin: 0; width: 1600px; height: 1200px; background: #2b2620;
-			display: flex; align-items: center; justify-content: center; }
-		.page { width: 742px; height: 1050px; background: #f3efe6; box-sizing: border-box; padding: 70px;
-			transform: perspective(1800px) rotateX(10deg) rotateZ(-4deg);
-			font: 30px/1.5 Georgia, serif; color: #1a1a1a; }
-		h1 { font-size: 44px; margin: 0 0 30px; }
-		.am { font-family: Eth; font-size: 56px; margin-top: 40px; }
-	</style></head><body><div class="page">
-		<h1>Pagedrop export</h1>
-		<p>${ENGLISH}.</p>
-		<p>Invoice number 4821, paid in full.</p>
-		<p class="am" lang="am">ኢትዮጵያ</p>
-		<p class="am" lang="am">${AMHARIC}</p>
-	</div></body></html>`);
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		return true;
-	});
-	const buffer = await page.screenshot({ type: 'jpeg', quality: 92 });
-	await page.close();
-	return { name: 'IMG_TEXT.jpg', mimeType: 'image/jpeg', buffer };
-}
 
 async function pdfText(path: string): Promise<{ text: string; size: number[] }> {
 	const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
