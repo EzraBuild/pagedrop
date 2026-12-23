@@ -48,8 +48,22 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(pnpm --filter @pagedrop/web exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - name: Cache browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
       - name: Install browsers
-        run: pnpm --filter @pagedrop/web exec playwright install --with-deps chromium firefox webkit
+        # The download sometimes hangs: give it 5 minutes and one retry instead of the whole job.
+        run: |
+          for attempt in 1 2; do
+            timeout 300 pnpm --filter @pagedrop/web exec playwright install --with-deps chromium firefox webkit && exit 0
+            echo "Browser install attempt $attempt failed or timed out"
+          done
+          exit 1
       - name: Browser tests
         run: pnpm test:e2e
       - name: Upload report
