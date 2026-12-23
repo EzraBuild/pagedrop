@@ -1,8 +1,10 @@
 import { type Page, devices, expect, test } from '@playwright/test';
+import { createSecret } from '@pagedrop/pairing';
 import { pagePhoto, pngPhoto } from './fixtures';
 
 // A well-formed code with no PC behind it: the phone can capture before the PC is reachable.
-const SECRET = 'AAAAAAAAAAAAAAAAAAAAAA';
+// New for each run: the signal server keeps rooms, and a room expires 6 hours after it opens.
+const SECRET = createSecret();
 
 test.use({ viewport: devices['Pixel 7'].viewport, hasTouch: true });
 

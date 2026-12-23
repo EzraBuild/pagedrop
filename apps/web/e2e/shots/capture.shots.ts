@@ -1,10 +1,12 @@
 /** Phone capture screens for review (pnpm shots), saved to docs/screenshots/. */
 import { join } from 'node:path';
 import { devices, expect, test } from '@playwright/test';
+import { createSecret } from '@pagedrop/pairing';
 import { pagePhoto } from '../fixtures';
 
 const OUT = join(import.meta.dirname, '../../../../docs/screenshots');
-const SECRET = 'AAAAAAAAAAAAAAAAAAAAAA';
+/** New for each run: the signal server keeps rooms, and a room expires 6 hours after it opens. */
+const SECRET = createSecret();
 
 for (const theme of ['dark', 'light'] as const) {
 	test(`phone capture · ${theme} · 390`, async ({ browser }) => {
