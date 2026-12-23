@@ -11,7 +11,7 @@ import {
 	type PeerLink,
 	dataChannel
 } from '@pagedrop/pairing';
-import { type PageShape, type Quad, fullQuad } from '@pagedrop/scan';
+import { type EnhanceMode, type PageShape, type Quad, fullQuad } from '@pagedrop/scan';
 import { type StoredBlob, fromStored, kv, toStored } from '#lib/kv.js';
 import { Scanner } from './scanner';
 
@@ -46,6 +46,8 @@ export interface PcPage {
 	score: number;
 	state: ProcessState;
 	error: string | null;
+	/** The scan look: colour, grayscale, black and white, or the plain photo. */
+	mode: EnhanceMode;
 	/** The straightened page, full size, and a small copy for the grid. */
 	processed: Blob | null;
 	thumbUrl: string | null;
@@ -67,6 +69,7 @@ interface ScanData {
 	outW: number;
 	outH: number;
 	shape: PageShape;
+	mode?: EnhanceMode;
 }
 
 /** Photos are stored as ArrayBuffers: Safari's Private Browsing refuses Blobs in IndexedDB. */
@@ -78,6 +81,8 @@ interface Stored {
 }
 
 const INDEX = 'pc:pages';
+const LOOK = 'pc:look';
+const MODES: EnhanceMode[] = ['color', 'gray', 'bw', 'original'];
 const pageKey = (id: string) => `pc:page:${id}`;
 
 export class PagesController {
@@ -85,6 +90,8 @@ export class PagesController {
 	/** A part failed its checksum and is being fetched again. */
 	repairs = $state(0);
 	ephemeral = $state(false);
+	/** The look new pages get, and what "apply to all" set last. */
+	look = $state<EnhanceMode>('color');
 
 	readonly inbox = new Inbox();
 	#scanner = new Scanner();
@@ -119,6 +126,8 @@ export class PagesController {
 	/** Loads pages kept from earlier (before a refresh). */
 	async restore(): Promise<void> {
 		try {
+			const look = await kv.get<EnhanceMode>(LOOK);
+			if (look && MODES.includes(look)) this.look = look;
 			const ids = (await kv.get<string[]>(INDEX)) ?? [];
 			const stored = (await Promise.all(ids.map((id) => kv.get<Stored>(pageKey(id))))).filter(
 				(s): s is Stored => !!s
@@ -155,9 +164,11 @@ export class PagesController {
 						score: scan.score,
 						outW: scan.outW,
 						outH: scan.outH,
-						shape: scan.shape
+						shape: scan.shape,
+						mode: scan.mode ?? this.look
 					});
-					if (scan.processed && scan.thumb) {
+					// Results saved before scan looks existed (no mode) are made again.
+					if (scan.processed && scan.thumb && scan.mode) {
 						page.processed = fromStored(scan.processed);
 						page.thumbUrl = URL.createObjectURL(fromStored(scan.thumb));
 						page.state = 'done';
@@ -195,6 +206,25 @@ export class PagesController {
 		if (!p) return;
 		p.corners = quad;
 		this.#enqueue(id);
+	}
+
+	/** Use this look for every page (and for new ones). */
+	setLook(mode: EnhanceMode): void {
+		this.look = mode;
+		void kv.set(LOOK, mode).catch(() => (this.ephemeral = true));
+		for (const p of this.pages) {
+			if (p.mode === mode) continue;
+			p.mode = mode;
+			if (p.full) this.#enqueue(p.id);
+		}
+	}
+
+	/** Use this look for one page. */
+	setMode(id: string, mode: EnhanceMode): void {
+		const p = this.#find(id);
+		if (!p || p.mode === mode) return;
+		p.mode = mode;
+		if (p.full) this.#enqueue(id);
 	}
 
 	/** Try a failed page again. */
@@ -240,6 +270,7 @@ export class PagesController {
 			score: 0,
 			state: 'waiting',
 			error: null,
+			mode: this.look,
 			processed: null,
 			thumbUrl: null,
 			outW: 0,
@@ -303,7 +334,7 @@ export class PagesController {
 				p.corners ??= d.quad ?? fullQuad(d.width, d.height);
 			}
 			// Reactive state is a proxy, which can't be posted to a worker: send a plain copy.
-			const r = await this.#scanner.process(id, p.full, $state.snapshot(p.corners));
+			const r = await this.#scanner.process(id, p.full, $state.snapshot(p.corners), p.mode);
 			if (!this.#find(id)) return;
 			if (p.thumbUrl) URL.revokeObjectURL(p.thumbUrl);
 			p.processed = r.page;
@@ -363,7 +394,8 @@ export class PagesController {
 					score: p.score,
 					outW: p.outW,
 					outH: p.outH,
-					shape: p.shape
+					shape: p.shape,
+					mode: p.mode
 				};
 				if (p.processed) scan.processed = await toStored(p.processed);
 				if (thumb) scan.thumb = await toStored(thumb);

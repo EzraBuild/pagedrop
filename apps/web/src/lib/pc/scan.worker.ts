@@ -4,9 +4,11 @@
  * Messages: { id, op, ... } in, { id, ok, result | error } out.
  */
 import {
+	type EnhanceMode,
 	type Quad,
 	type RGBAImage,
 	detectPage,
+	enhance,
 	downscale,
 	outputSize,
 	warpPage
@@ -57,11 +59,16 @@ async function detect(key: string, photo: Blob): Promise<DetectResult> {
 	};
 }
 
-async function process(key: string, photo: Blob, quad: Quad): Promise<ProcessResult> {
+async function process(
+	key: string,
+	photo: Blob,
+	quad: Quad,
+	mode: EnhanceMode
+): Promise<ProcessResult> {
 	const t0 = performance.now();
 	const image = await decode(key, photo);
 	const size = outputSize(quad, image);
-	const page = warpPage(image, quad, size.width, size.height);
+	const page = enhance(warpPage(image, quad, size.width, size.height), mode);
 	const [full, thumb] = await Promise.all([
 		encode(page, 0.9),
 		encode(downscale(page, THUMB_SIDE).image, 0.82)
@@ -82,7 +89,7 @@ self.onmessage = async (ev: MessageEvent<ScanRequest>) => {
 		const result =
 			req.op === 'detect'
 				? await detect(req.key, req.photo)
-				: await process(req.key, req.photo, req.quad);
+				: await process(req.key, req.photo, req.quad, req.mode);
 		self.postMessage({ id: req.id, ok: true, result });
 	} catch (err) {
 		self.postMessage({

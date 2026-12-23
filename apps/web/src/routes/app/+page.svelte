@@ -8,7 +8,8 @@
 	import { PagesController } from '#lib/pc/pages.svelte.js';
 	import PageGrid from '#lib/ui/PageGrid.svelte';
 	import CornerEditor from '#lib/ui/CornerEditor.svelte';
-	import type { Quad } from '@pagedrop/scan';
+	import LookPicker from '#lib/ui/LookPicker.svelte';
+	import type { EnhanceMode, Quad } from '@pagedrop/scan';
 	import { missingFeatures } from '#lib/support.js';
 
 	const host = new HostController();
@@ -219,6 +220,11 @@
 				<div class="pages-head">
 					<p class="label" id="pages-title">02 · Pages</p>
 					{#if pages.pages.length}
+						<LookPicker
+							value={pages.look}
+							onChange={(m: EnhanceMode) => pages.setLook(m)}
+							label="Scan look for all pages"
+						/>
 						<p class="label" data-testid="pc-page-count">
 							{pages.pages.length}
 							{pages.pages.length === 1 ? 'page' : 'pages'}
@@ -397,7 +403,13 @@
 	}
 	.pages-head {
 		display: flex;
+		align-items: center;
 		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 12px;
+	}
+	.pages-head .label:first-child {
+		margin-right: auto;
 	}
 	.empty {
 		flex: 1;
