@@ -17,7 +17,7 @@ export type OcrLang = 'off' | 'eng' | 'amh' | 'eng+amh';
 /** Page sizes in PDF points (1/72 inch), portrait. */
 export const PAPER = { a4: { w: 595.28, h: 841.89 }, letter: { w: 612, h: 792 } } as const;
 
-const OCR_BASE = '/vendor/tesseract';
+const OCR_BASE = __OCR_BASE__;
 
 export interface ExportProgress {
 	stage: 'loading' | 'reading' | 'writing';

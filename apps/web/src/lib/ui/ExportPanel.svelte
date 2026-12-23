@@ -211,7 +211,7 @@
 	{/if}
 	<p class="muted small">
 		Text reading runs on this computer. The first time, it loads about 7 MB from this site (the
-		reader and English); Amharic adds 2.4 MB. After that the browser keeps it.
+		reader and English); Amharic adds 2.4 MB. After that it works offline.
 	</p>
 </section>
 

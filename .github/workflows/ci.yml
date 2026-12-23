@@ -35,6 +35,8 @@ jobs:
         run: pnpm test
       - name: Build
         run: pnpm build
+      - name: First-load budget (300 KB)
+        run: pnpm --filter @pagedrop/web size
 
   e2e:
     name: Browser tests

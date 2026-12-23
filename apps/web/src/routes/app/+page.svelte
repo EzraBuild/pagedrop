@@ -228,6 +228,11 @@
 							</div>
 						</li>
 					</ol>
+				{:else if hs.s === 'offline' && !host.online}
+					<p class="muted">
+						This PC is offline. Pairing a phone needs the internet. Your pages, editing and export
+						still work here, and pairing starts again when you're back online.
+					</p>
 				{:else if hs.s === 'offline'}
 					<p class="muted">
 						Can't reach the pairing server. Check this PC's internet connection; Pagedrop keeps
