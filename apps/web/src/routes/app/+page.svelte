@@ -234,8 +234,13 @@
 				{#if pages.pages.length}
 					<PageGrid
 						pages={pages.pages}
+						canRetake={hs.s === 'connected'}
 						onAdjust={(id: string) => (editing = id)}
 						onRetry={(id: string) => pages.retry(id)}
+						onMove={(id: string, to: number) => pages.move(id, to)}
+						onRotate={(id: string) => pages.rotatePage(id)}
+						onRetake={(id: string) => pages.retake(id)}
+						onDelete={(id: string) => pages.deletePage(id)}
 					/>
 				{:else}
 					<div class="empty">
@@ -257,6 +262,14 @@
 			</section>
 		</main>
 	{/if}
+
+	{#if pages.undoable}
+		<div class="undo" role="status">
+			<span>{pages.undoable.label}</span>
+			<button class="btn" type="button" onclick={() => pages.undoDelete()}>Undo</button>
+		</div>
+	{/if}
+	<p class="visually-hidden" role="status" aria-live="polite">{pages.announcement}</p>
 
 	{#if editing && editingIndex >= 0}
 		<CornerEditor
@@ -440,6 +453,24 @@
 	.unsupported h1 {
 		font-size: 36px;
 		max-width: 720px;
+	}
+	.undo {
+		position: fixed;
+		left: 50%;
+		bottom: 24px;
+		transform: translateX(-50%);
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		padding: 8px 8px 8px 16px;
+		border: 1px solid var(--line-strong);
+		background: var(--bg);
+		font-size: 14px;
+		white-space: nowrap;
+		z-index: 10;
+	}
+	.undo .btn {
+		height: 36px;
 	}
 	.foot {
 		padding: 16px 24px;

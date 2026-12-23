@@ -185,4 +185,31 @@ describe('Outbox to Inbox', () => {
 		await until(() => removed.length === 1);
 		expect(inbox.pages.has(p.meta.id)).toBe(false);
 	});
+
+	it('a page deleted on the PC is deleted on the phone, even after a reconnect', async () => {
+		const outbox = new Outbox();
+		const inbox = new Inbox();
+		const removedOnPhone: string[] = [];
+		outbox.on('removed', (id) => removedOnPhone.push(id));
+		const first = wire(outbox, inbox);
+		const keep = await page(1, 10_000);
+		const gone = await page(2, 10_000);
+		outbox.add(keep);
+		outbox.add(gone);
+		await until(() => !!inbox.pages.get(gone.meta.id)?.full);
+
+		// The phone is away when the PC deletes the page...
+		first.cut();
+		outbox.detach();
+		inbox.detach();
+		inbox.drop(gone.meta.id);
+		expect(inbox.pages.has(gone.meta.id)).toBe(false);
+
+		// ...and re-announces it on reconnect: the PC repeats the delete instead of re-adding it.
+		wire(outbox, inbox);
+		await until(() => removedOnPhone.length === 1);
+		expect(removedOnPhone).toEqual([gone.meta.id]);
+		expect(inbox.pages.has(gone.meta.id)).toBe(false);
+		expect(inbox.pages.has(keep.meta.id)).toBe(true);
+	});
 });

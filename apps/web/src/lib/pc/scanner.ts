@@ -1,5 +1,5 @@
 /** Talks to the page-processing worker. One worker, requests answered in order. */
-import type { EnhanceMode, Quad } from '@pagedrop/scan';
+import type { EnhanceMode, Quad, Rotation } from '@pagedrop/scan';
 import type { DetectResult, ProcessResult, ScanRequest, ScanResponse } from './scan-types';
 
 type Pending = { resolve: (v: never) => void; reject: (e: Error) => void };
@@ -47,8 +47,14 @@ export class Scanner {
 		return this.#call({ op: 'detect', key, photo });
 	}
 
-	process(key: string, photo: Blob, quad: Quad, mode: EnhanceMode): Promise<ProcessResult> {
-		return this.#call({ op: 'process', key, photo, quad, mode });
+	process(
+		key: string,
+		photo: Blob,
+		quad: Quad,
+		mode: EnhanceMode,
+		rotation: Rotation
+	): Promise<ProcessResult> {
+		return this.#call({ op: 'process', key, photo, quad, mode, rotation });
 	}
 
 	destroy(): void {
