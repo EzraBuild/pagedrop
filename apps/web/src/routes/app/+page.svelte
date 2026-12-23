@@ -9,6 +9,7 @@
 	import PageGrid from '#lib/ui/PageGrid.svelte';
 	import CornerEditor from '#lib/ui/CornerEditor.svelte';
 	import LookPicker from '#lib/ui/LookPicker.svelte';
+	import ExportPanel from '#lib/ui/ExportPanel.svelte';
 	import type { EnhanceMode, Quad } from '@pagedrop/scan';
 	import { missingFeatures } from '#lib/support.js';
 
@@ -258,6 +259,9 @@
 				{/if}
 				{#if pages.ephemeral}
 					<p class="notice">This browser blocks storage, so pages are lost if you refresh.</p>
+				{/if}
+				{#if pages.pages.length}
+					<ExportPanel pages={pages.pages} />
 				{/if}
 			</section>
 		</main>
