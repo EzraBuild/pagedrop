@@ -78,6 +78,8 @@ test('exports a searchable PDF in English and Amharic, and single pages', async 
 	});
 
 	await pc.getByTestId('pdf-ocr').selectOption('eng+amh');
+	// Auto sizing is unit-tested; browsers render this tilted page differently, so pin the size.
+	await pc.getByTestId('pdf-size').selectOption('a4');
 	const pdfDownload = pc.waitForEvent('download', { timeout: 180_000 });
 	await pc.getByTestId('export-pdf').click();
 	const pdf = await pdfDownload;
@@ -86,7 +88,7 @@ test('exports a searchable PDF in English and Amharic, and single pages', async 
 	console.log(`[ocr] ${browserName}: ${text.slice(0, 200)}`);
 	expect(text).toContain('quick brown fox');
 	expect(text).toContain(AMHARIC);
-	// An A4-shaped page exports as A4 (595 x 842 points).
+	// A4 is 595 x 842 points.
 	expect(size.map(Math.round)).toEqual([0, 0, 595, 842]);
 	await expect(pc.getByText('with searchable text')).toBeVisible();
 
