@@ -64,6 +64,9 @@ jobs:
           for attempt in 1 2; do
             timeout 300 pnpm --filter @pagedrop/web exec playwright install --with-deps chromium firefox webkit && exit 0
             echo "Browser install attempt $attempt failed or timed out"
+            # A timed-out attempt can leave apt-get running, holding the dpkg lock: let it finish first.
+            timeout 300 bash -c 'while pgrep -x apt-get >/dev/null || pgrep -x dpkg >/dev/null; do sleep 5; done' \
+              || echo "apt-get or dpkg is still running after 5 minutes"
           done
           exit 1
       - name: Browser tests
