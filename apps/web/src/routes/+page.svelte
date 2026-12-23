@@ -235,7 +235,7 @@
 							width="800"
 							height="600"
 							loading="lazy"
-							alt="The photo as taken: a page tilted on a dark table."
+							alt="A page tilted on a dark table, as the phone took it."
 						/>
 						<figcaption class="mono">Photo from the phone</figcaption>
 					</figure>
