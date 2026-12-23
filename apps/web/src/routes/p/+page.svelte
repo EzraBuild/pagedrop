@@ -28,7 +28,14 @@
 			case 'pairing':
 				return { dot: 'warn', title: 'Linking with your PC…', short: 'Linking' };
 			case 'connected':
-				return { dot: 'live', title: 'Connected to your PC.', short: 'Connected' };
+				return view.via === 'relay'
+					? {
+							dot: 'live',
+							title: 'Connected through the relay.',
+							body: "Pages are encrypted on this phone before they leave. The relay can't read them and keeps nothing.",
+							short: 'Relay'
+						}
+					: { dot: 'live', title: 'Connected to your PC.', short: 'Connected' };
 			case 'reconnecting':
 				return {
 					dot: 'warn',
@@ -40,7 +47,7 @@
 				return {
 					dot: 'bad',
 					title: "Can't reach your PC directly.",
-					body: 'This happens on mobile data and some guest or office Wi-Fi. Join the same Wi-Fi as your PC, then try again.',
+					body: 'This happens on mobile data and some guest or office Wi-Fi. Join the Wi-Fi your PC uses and try again, or send through the relay: pages stay encrypted end to end and the relay keeps nothing.',
 					short: 'No direct link'
 				};
 			case 'refused':
@@ -140,9 +147,18 @@
 			{#if copy.body}<p class="muted">{copy.body}</p>{/if}
 		</div>
 		{#if view.s === 'direct-failed'}
-			<button class="btn btn-primary wide" type="button" onclick={() => phone.session?.retry()}>
-				Try again
-			</button>
+			<div class="choices">
+				<button class="btn wide" type="button" onclick={() => phone.session?.retry()}>
+					Try again
+				</button>
+				<button
+					class="btn btn-primary wide"
+					type="button"
+					onclick={() => phone.session?.useRelay()}
+				>
+					Use the relay
+				</button>
+			</div>
 		{/if}
 
 		{#if phone.retakeRequest}
@@ -313,6 +329,10 @@
 		font-size: 20px;
 		font-weight: 500;
 		letter-spacing: -0.02em;
+	}
+	.choices {
+		display: grid;
+		gap: 8px;
 	}
 	.wide {
 		width: 100%;

@@ -3,14 +3,7 @@
  * a worker, kept in IndexedDB so a refresh keeps them. Pages outlive pairing
  * sessions; a new code doesn't throw away the document being scanned.
  */
-import {
-	type Channel,
-	Inbox,
-	type InboxPage,
-	type PageMeta,
-	type PeerLink,
-	dataChannel
-} from '@pagedrop/pairing';
+import { Inbox, type InboxPage, type PageMeta, type Transport } from '@pagedrop/pairing';
 import {
 	type EnhanceMode,
 	type PageShape,
@@ -116,7 +109,7 @@ export class PagesController {
 	#pendingDelete: { page: PcPage; index: number; timer: ReturnType<typeof setTimeout> } | null =
 		null;
 	#scanner = new Scanner();
-	#channel: (Channel & { detach: () => void }) | null = null;
+	#transport: Transport | null = null;
 	#queue: string[] = [];
 	#running = false;
 
@@ -206,20 +199,18 @@ export class PagesController {
 	}
 
 	/** Connect the inbox to a freshly opened direct link. */
-	attach(link: PeerLink, ch: RTCDataChannel): void {
-		this.#channel?.detach();
-		const channel = dataChannel(ch, link.maxMessageSize, {
+	/** Receive pages over this transport (the direct link or the relay). */
+	attach(transport: Transport): void {
+		const channel = transport.connect({
 			onMessage: (m) => this.inbox.handle(m),
 			onChunk: (b) => this.inbox.handleChunk(b)
 		});
-		this.#channel = channel;
+		this.#transport = transport;
 		this.inbox.attach(channel);
-		ch.addEventListener('close', () => {
-			if (this.#channel === channel) {
-				channel.detach();
-				this.inbox.detach();
-				this.#channel = null;
-			}
+		transport.onClose(() => {
+			if (this.#transport !== transport) return;
+			this.#transport = null;
+			this.inbox.detach();
 		});
 	}
 
@@ -349,7 +340,7 @@ export class PagesController {
 			if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
 			if (p.thumbUrl) URL.revokeObjectURL(p.thumbUrl);
 		}
-		this.#channel?.detach();
+		this.inbox.detach();
 		this.#scanner.destroy();
 	}
 

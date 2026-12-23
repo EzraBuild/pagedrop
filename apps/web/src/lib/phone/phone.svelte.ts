@@ -8,12 +8,13 @@ import {
 	GuestSession,
 	Outbox,
 	type OutboxPage,
-	dataChannel,
+	type Transport,
 	isValidSecret,
 	randomHex,
 	sha256Hex,
 	type GuestState
 } from '@pagedrop/pairing';
+import { testOptions } from '#lib/debug.js';
 import { deviceIdFor, deviceLabel } from '#lib/device.js';
 import { missingFeatures } from '#lib/support.js';
 import { PhotoError, preparePhoto } from './photo';
@@ -53,6 +54,7 @@ export class PhoneController {
 	debugDrops = 0;
 	#store: PhoneStore | null = null;
 	#outbox = new Outbox();
+	#transport: Transport | null = null;
 	#seq = 0;
 
 	constructor() {
@@ -121,18 +123,21 @@ export class PhoneController {
 		const session = new GuestSession({
 			signalUrl: PUBLIC_SIGNAL_URL,
 			secret,
-			phone: { device: deviceIdFor(secret), label: deviceLabel() }
+			phone: { device: deviceIdFor(secret), label: deviceLabel() },
+			...(testOptions() ? { test: testOptions() } : {})
 		});
 		this.session = session;
 		session.on('state', (s) => (this.view = s));
-		session.on('link', ({ link, channel }) => {
-			const ch = dataChannel(channel, link.maxMessageSize, {
+		session.on('transport', (transport) => {
+			const ch = transport.connect({
 				onMessage: (m) => this.#outbox.handle(m),
 				onChunk: () => {}
 			});
+			this.#transport = transport;
 			this.#outbox.attach(ch);
-			channel.addEventListener('close', () => {
-				ch.detach();
+			transport.onClose(() => {
+				if (this.#transport !== transport) return;
+				this.#transport = null;
 				this.#outbox.detach();
 				for (const p of this.pages) if (p.status === 'sending') p.status = 'waiting';
 			});

@@ -15,7 +15,7 @@
 
 	const host = new HostController();
 	const pages = new PagesController();
-	host.onLink = (link, channel) => pages.attach(link, channel);
+	host.onTransport = (t) => pages.attach(t);
 	let missing = $state<string[]>([]);
 	let now = $state(Date.now());
 	let copied = $state(false);
@@ -42,6 +42,9 @@
 		`${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`
 	);
 
+	/** Pages are going through the relay: the privacy copy must say so. */
+	const onRelay = $derived(hs.s === 'connected' && hs.via === 'relay');
+
 	const status = $derived.by(() => {
 		switch (hs.s) {
 			case 'starting':
@@ -53,7 +56,9 @@
 			case 'connecting':
 				return { dot: 'warn', text: `Connecting to ${hs.phone.label}…` };
 			case 'connected':
-				return { dot: 'live', text: `Connected to ${hs.phone.label}` };
+				return hs.via === 'relay'
+					? { dot: 'live', text: `Connected to ${hs.phone.label} through the relay` }
+					: { dot: 'live', text: `Connected to ${hs.phone.label}` };
 			case 'phone-lost':
 				return { dot: 'warn', text: `${hs.phone.label} disconnected` };
 			case 'direct-failed':
@@ -85,7 +90,9 @@
 	<header class="top">
 		<Mark />
 		<div class="top-right">
-			<span class="pill"><span class="dot live"></span>Direct · end-to-end encrypted</span>
+			<span class="pill" data-testid="mode-pill">
+				<span class="dot live"></span>{onRelay ? 'Relay' : 'Direct'} · end-to-end encrypted
+			</span>
 			<ThemeToggle />
 		</div>
 	</header>
@@ -157,6 +164,19 @@
 					</div>
 				{:else if hs.s === 'connecting'}
 					<p class="muted">Setting up a direct, encrypted link between your phone and this PC.</p>
+				{:else if hs.s === 'connected' && hs.via === 'relay'}
+					<p class="muted">
+						Pages go through the Pagedrop relay, encrypted on your phone with the key from the QR
+						code. The relay can't read them and keeps nothing.
+					</p>
+					<div class="row">
+						<button class="btn" type="button" onclick={() => host.retryDirect()}>
+							Try direct again
+						</button>
+						<button class="btn" type="button" onclick={() => void host.endSession()}>
+							Disconnect phone
+						</button>
+					</div>
 				{:else if hs.s === 'connected'}
 					<p class="muted">
 						Your phone and this PC are linked directly. Pages travel between them and nowhere else.
@@ -179,13 +199,35 @@
 				{:else if hs.s === 'direct-failed'}
 					<p class="muted">
 						Your phone and this PC can't reach each other directly. This happens on mobile data,
-						guest Wi-Fi and some office networks. Put both on the same Wi-Fi, then try again.
+						guest Wi-Fi and some office networks. Two ways to go on:
 					</p>
-					<div class="row">
-						<button class="btn btn-primary" type="button" onclick={() => host.retryDirect()}>
-							Try again
-						</button>
-					</div>
+					<ol class="choices">
+						<li>
+							<span class="n mono">A</span>
+							<div>
+								<p>
+									<strong>Same Wi-Fi.</strong> Connect your phone to the Wi-Fi this PC uses, then try
+									again.
+								</p>
+								<button class="btn" type="button" onclick={() => host.retryDirect()}>
+									Try again
+								</button>
+							</div>
+						</li>
+						<li>
+							<span class="n mono">B</span>
+							<div>
+								<p>
+									<strong>Use the relay.</strong> Pages go through the Pagedrop server, encrypted on your
+									phone with the key from the QR code. The server can't read them and keeps nothing. Up
+									to 1 GB per session.
+								</p>
+								<button class="btn btn-primary" type="button" onclick={() => host.useRelay()}>
+									Use the relay
+								</button>
+							</div>
+						</li>
+					</ol>
 				{:else if hs.s === 'offline'}
 					<p class="muted">
 						Can't reach the pairing server. Check this PC's internet connection; Pagedrop keeps
@@ -196,8 +238,16 @@
 						<p class="muted">
 							Pagedrop is open in another tab. Use that tab, or start here instead.
 						</p>
+					{:else if hs.reason === 'expired'}
+						<p class="muted">This session is more than 6 hours old, the most one session lasts.</p>
+					{:else if hs.reason === 'room-limit'}
+						<p class="muted">
+							This session sent more than 1 GB through the relay, the most one session can.
+						</p>
+					{:else if hs.reason === 'room-full'}
+						<p class="muted">Too many devices tried to join this session.</p>
 					{:else}
-						<p class="muted">The pairing session stopped ({hs.reason}).</p>
+						<p class="muted">The pairing server refused this session's code.</p>
 					{/if}
 					<div class="row">
 						<button class="btn btn-primary" type="button" onclick={() => void host.newCode()}>
@@ -284,9 +334,14 @@
 		/>
 	{/if}
 
-	<footer class="foot mono">
-		Photos go straight from your phone to this PC. The code holds the key; the pairing server never
-		sees it.
+	<footer class="foot mono" data-testid="privacy-note">
+		{#if onRelay}
+			Photos go through the Pagedrop relay, sealed with the key in the code. The relay can't read
+			them and keeps nothing.
+		{:else}
+			Photos go straight from your phone to this PC. The code holds the key; the pairing server
+			never sees it.
+		{/if}
 	</footer>
 </div>
 
@@ -368,6 +423,30 @@
 	.steps li {
 		display: flex;
 		gap: 12px;
+	}
+	.choices {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		display: grid;
+		border: 1px solid var(--line);
+	}
+	.choices li {
+		display: flex;
+		gap: 12px;
+		padding: 16px;
+	}
+	.choices li + li {
+		border-top: 1px solid var(--line);
+	}
+	.choices p {
+		margin: 0 0 12px;
+		font-size: 14px;
+		color: var(--muted);
+	}
+	.choices strong {
+		color: var(--fg);
+		font-weight: 500;
 	}
 	.n {
 		color: var(--subtle);
