@@ -167,7 +167,8 @@ export class PagesController {
 						shape: scan.shape,
 						mode: scan.mode ?? this.look
 					});
-					if (scan.processed && scan.thumb) {
+					// Results saved before scan looks existed (no mode) are made again.
+					if (scan.processed && scan.thumb && scan.mode) {
 						page.processed = fromStored(scan.processed);
 						page.thumbUrl = URL.createObjectURL(fromStored(scan.thumb));
 						page.state = 'done';
