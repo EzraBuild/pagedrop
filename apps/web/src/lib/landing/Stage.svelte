@@ -517,6 +517,19 @@
 		background: var(--fg);
 	}
 
+	/* Narrower stages: tighter labels, so "04 Straighten" keeps some room. */
+	@media (max-width: 1180px) {
+		.stage {
+			padding-inline: 32px;
+		}
+		.step {
+			font-size: 10.5px;
+			letter-spacing: 0.02em;
+		}
+		.name {
+			gap: 5px;
+		}
+	}
 	@media (max-width: 640px) {
 		.stage {
 			padding: 24px 16px 4px;
@@ -540,22 +553,16 @@
 			right: 6px;
 		}
 	}
-	/* Narrower stages: tighter labels, so "04 Straighten" keeps some room. */
-	@media (max-width: 1180px) {
-		.step {
-			letter-spacing: 0.02em;
-		}
-		.name {
-			gap: 5px;
-		}
-	}
 	@media (max-width: 480px) {
+		.stage {
+			padding-inline: 12px;
+		}
 		.num {
 			display: none;
 		}
 		.step {
 			font-size: 10px;
-			letter-spacing: 0.02em;
+			letter-spacing: 0;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
