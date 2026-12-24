@@ -88,6 +88,13 @@
 					body: 'Scan the code on your PC again. The camera app opens the full link.',
 					short: 'No code'
 				};
+			case 'no-pairing':
+				return {
+					dot: 'bad',
+					title: "Pairing isn't set up on this site yet.",
+					body: "This copy of Pagedrop was built without a pairing server, so this phone can't reach your PC.",
+					short: 'No pairing'
+				};
 			case 'unsupported':
 				return {
 					dot: 'bad',

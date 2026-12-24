@@ -12,6 +12,7 @@
 	import ExportPanel from '#lib/ui/ExportPanel.svelte';
 	import type { EnhanceMode, Quad } from '@pagedrop/scan';
 	import { missingFeatures } from '#lib/support.js';
+	import { pairingAvailable } from '#lib/signal.js';
 
 	const host = new HostController();
 	const pages = new PagesController();
@@ -25,7 +26,7 @@
 	onMount(() => {
 		missing = missingFeatures();
 		if (missing.length) return;
-		void pages.restore().then(() => host.init(location.origin));
+		void pages.restore().then(() => (pairingAvailable ? host.init(location.origin) : undefined));
 		const tick = setInterval(() => (now = Date.now()), 1000);
 		return () => {
 			clearInterval(tick);
@@ -49,6 +50,7 @@
 	const onRelay = $derived(hs.s === 'connected' && hs.via === 'relay');
 
 	const status = $derived.by(() => {
+		if (!pairingAvailable) return { dot: 'bad', text: "Pairing isn't set up on this site yet" };
 		switch (hs.s) {
 			case 'starting':
 				return { dot: '', text: 'Starting…' };
@@ -95,9 +97,11 @@
 		<header class="top">
 			<Mark />
 			<div class="top-right">
-				<span class="pill" data-testid="mode-pill">
-					<span class="dot live"></span>{onRelay ? 'Relay' : 'Direct'} · end-to-end encrypted
-				</span>
+				{#if pairingAvailable}
+					<span class="pill" data-testid="mode-pill">
+						<span class="dot live"></span>{onRelay ? 'Relay' : 'Direct'} · end-to-end encrypted
+					</span>
+				{/if}
 				<ThemeToggle />
 			</div>
 		</header>
@@ -126,7 +130,12 @@
 						<span class="dot {status.dot}"></span>{status.text}
 					</p>
 
-					{#if hs.s === 'starting'}
+					{#if !pairingAvailable}
+						<p class="muted" data-testid="pairing-off">
+							This copy of Pagedrop was built without a pairing server, so phones can't connect to
+							it. Pages already on this computer still open, edit and export here.
+						</p>
+					{:else if hs.s === 'starting'}
 						<div class="qr-slot skeleton" aria-hidden="true"></div>
 					{:else if hs.s === 'waiting'}
 						<div class="qr-slot">

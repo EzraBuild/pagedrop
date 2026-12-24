@@ -5,7 +5,7 @@ export const variables = defineEnvVars({
 		public: true,
 		static: true,
 		description:
-			'Signaling server base URL (wss://…), or a same-origin path. Dev and preview proxy /signal to the local worker.',
+			'Signaling server base URL (wss://…), or a same-origin path, or "off" for a build without one (pairing then says it is not set up). Dev and preview proxy /signal to the local worker.',
 		schema: (value) => value || '/signal'
 	}
 });

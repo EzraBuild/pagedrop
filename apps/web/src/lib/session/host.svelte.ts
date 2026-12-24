@@ -3,6 +3,7 @@
  * phone in IndexedDB so a refresh picks up where it left off.
  */
 import { PUBLIC_SIGNAL_URL } from '$app/env/public';
+import { resolve } from '$app/paths';
 import {
 	HostSession,
 	createSecret,
@@ -98,7 +99,7 @@ export class HostController {
 
 	async #start(saved: Saved): Promise<void> {
 		this.#session?.close();
-		this.phoneUrl = `${this.#origin}/p#${saved.secret}`;
+		this.phoneUrl = `${this.#origin}${resolve('/p')}#${saved.secret}`;
 		this.state = { s: 'starting' };
 		const session = new HostSession({
 			signalUrl: PUBLIC_SIGNAL_URL,

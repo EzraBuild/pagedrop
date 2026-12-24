@@ -1,0 +1,56 @@
+# Deploys the web app to GitHub Pages: https://<owner>.github.io/pagedrop/
+#
+# GitHub Pages only hosts static files. Pairing needs the signaling worker
+# (Cloudflare, see README "Deploy"). Until the repository variable
+# PUBLIC_SIGNAL_URL holds its wss:// address, the site is built with pairing
+# off and says so on screen.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build for /${{ github.event.repository.name }}
+        run: pnpm --filter @pagedrop/web build
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}
+          PUBLIC_SIGNAL_URL: ${{ vars.PUBLIC_SIGNAL_URL || 'off' }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/web/build
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

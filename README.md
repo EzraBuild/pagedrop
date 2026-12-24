@@ -98,6 +98,12 @@ Pagedrop is two pieces: the signaling worker and the static web app.
 
    Then host `apps/web/build/` on any static host (Cloudflare Pages works). Serve `/app` from `app.html` and `/p` from `p.html`. Most static hosts do this for you.
 
+   To serve it from a sub-path, set `BASE_PATH` at build time (e.g. `BASE_PATH=/pagedrop`). A build with `PUBLIC_SIGNAL_URL=off` has no pairing and says so on screen.
+
+### GitHub Pages
+
+`.github/workflows/pages.yml` builds and deploys the web app to `https://<owner>.github.io/pagedrop/` on every push to `main`. Pages hosts static files only, so pairing stays off until the signaling worker is deployed. Then set the repository variable `PUBLIC_SIGNAL_URL` (Settings > Secrets and variables > Actions > Variables) to its `wss://` address, add the Pages origin to the worker's `ALLOWED_ORIGINS`, and run the workflow again.
+
 ## Status
 
 See [docs/STATUS.md](docs/STATUS.md) for what's done, what's risky, and what's next.
