@@ -39,11 +39,12 @@ After v1:
 - #38 and #39: the capture tests use a new pairing code each run (an old room had expired locally), and CI's browser install retry waits for a leftover apt-get instead of failing on its lock.
 - The repo is public (24 Dec), after a scan of the whole history for keys and tokens (none; the only env file ever committed is `.env.example`). Going public also unblocked CI: GitHub had stopped starting jobs for the private repo over billing, and Actions is free for public repos.
 - #43 MIT licence. `LICENSE` at the root, `"license": "MIT"` in every package, and a Licence section in the README. The Geist fonts now ship with the full SIL Open Font License text their licence requires (before, `OFL.txt` was a one-line note).
+- #45 GitHub Pages: the web app deploys to https://ezrabuild.github.io/pagedrop/ on every push to `main`. The app works from a sub-path: links, the phone link in the QR code, images, manifest, service worker and OCR files. Checked locally from `/pagedrop/`: a real pairing, transfer and searchable PDF, installability, and offline reload. Pages can't run the signaling worker, so **pairing is off there** until it is deployed on Cloudflare. The site says so ("Pairing isn't set up on this site yet") instead of blaming the person's internet.
 
 ## Not done
 
 - v1's 14 issues and every follow-up found so far are built.
-- Not deployed: there are no Cloudflare keys yet (see below).
+- Pairing isn't live: the web app is on GitHub Pages, but the signaling worker needs Cloudflare, and there are no Cloudflare keys yet (see below).
 - The definition-of-done items only Ezra can do are below: the real-photo score and the real-device run.
 
 ## Risks
@@ -61,9 +62,9 @@ After v1:
 - **GitHub billing**: your other private repos still can't run Actions until the payment or spending limit is fixed (Settings > Billing and plans). Pagedrop no longer needs it now that it's public.
 - **Shoot 30 real test photos** into `testdata/real/` (kept out of git), as JPEG (on iPhone: Settings > Camera > Formats > Most Compatible). Mix dark and light tables, hard shadows, curled pages, receipts (some long), landscape pages, low light.
 - **Run the real-device test** from iPhone Safari and Android Chrome to Chrome, Edge and Firefox on the PC: [spikes/01-transfer.md](spikes/01-transfer.md#real-device-test-ezra).
-- **To deploy**:
-  - Create a free Cloudflare account. Put `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in `.env.local` (README, "Deploy"). Set `ALLOWED_ORIGINS` to the site's address and add the rate-limiting rule.
-  - Approve the deploys.
+- **To turn pairing on** (the web app is already on GitHub Pages):
+  - Create a free Cloudflare account. Put `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in `.env.local` (README, "Deploy"). Then I deploy the worker, set `ALLOWED_ORIGINS` to `https://ezrabuild.github.io`, and set the repository variable `PUBLIC_SIGNAL_URL` so the next Pages build has pairing.
+  - The rate-limiting rule needs a domain on Cloudflare (WAF rules work per domain); without one, the per-session limits are the only guard.
 - **Before posting the launch drafts**: work through the checklist in [launch/README.md](launch/README.md). Read each subreddit's rules yourself; my tools can't open Reddit.
 - **Claude in Chrome** now connects, but it runs where it can't reach this machine's `localhost`, so UI checks still use Playwright screenshots (in `docs/screenshots/`). Once the site is deployed, I can check it in your browser.
 

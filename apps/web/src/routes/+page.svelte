@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
+	import { asset, resolve } from '$app/paths';
+	import { pairingAvailable } from '#lib/signal.js';
 	import Mark from '#lib/ui/Mark.svelte';
 	import Plus from '#lib/ui/Plus.svelte';
 	import ThemeToggle from '#lib/ui/ThemeToggle.svelte';
@@ -187,11 +188,16 @@
 				<a class="btn" href={repo}>Read the code</a>
 			</div>
 			<p class="mono note">Open it on your computer. Your phone joins by scanning the code.</p>
+			{#if !pairingAvailable}
+				<p class="mono note preview" data-testid="preview-note">
+					Preview: pairing isn't live on this site yet, so phones can't connect.
+				</p>
+			{/if}
 
 			<div class="shots">
 				<figure class="pc">
 					<img
-						src="/landing/pc.webp"
+						src={asset('landing/pc.webp')}
 						width="1600"
 						height="1000"
 						alt="Pagedrop on a computer: connected to a phone, six pages straightened and cleaned, with export options below."
@@ -200,7 +206,7 @@
 				</figure>
 				<figure class="phone">
 					<img
-						src="/landing/phone.webp"
+						src={asset('landing/phone.webp')}
 						width="540"
 						height="1200"
 						alt="Pagedrop on the phone: the pages taken so far, each marked On your PC."
@@ -231,7 +237,7 @@
 				<div class="before-after">
 					<figure>
 						<img
-							src="/landing/before.webp"
+							src={asset('landing/before.webp')}
 							width="800"
 							height="600"
 							loading="lazy"
@@ -241,7 +247,7 @@
 					</figure>
 					<figure>
 						<img
-							src="/landing/after.webp"
+							src={asset('landing/after.webp')}
 							width="566"
 							height="800"
 							loading="lazy"
@@ -460,6 +466,10 @@
 		margin-top: 16px;
 		font-size: 12px;
 		color: var(--subtle);
+	}
+	.note.preview {
+		margin-top: 6px;
+		color: var(--muted);
 	}
 	.shots {
 		position: relative;

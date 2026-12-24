@@ -19,6 +19,18 @@ const lan = modeArg >= 0 && process.argv[modeArg + 1] === 'lan';
 const lanPlugins = lan ? [(await import('@vitejs/plugin-basic-ssl')).default()] : [];
 
 /**
+ * Where the site lives: empty for the root of a domain, or a path such as
+ * `/pagedrop` for GitHub Pages (https://<owner>.github.io/pagedrop/).
+ */
+const base = basePath(process.env.BASE_PATH ?? '');
+
+function basePath(value: string): '' | `/${string}` {
+	if (value === '') return '';
+	if (/^\/[^/](.*[^/])?$/.test(value)) return value as `/${string}`;
+	throw new Error(`BASE_PATH must start with / and not end with one (got "${value}")`);
+}
+
+/**
  * The OCR engine is served from a folder named for its versions (see scripts/vendor-ocr.mjs),
  * so the offline cache can keep it across deploys and never mixes two versions.
  */
@@ -28,7 +40,7 @@ const ocrVersion = ['tesseract.js', '@tesseract.js-data/eng', '@tesseract.js-dat
 	.join('-');
 
 export default defineConfig({
-	define: { __OCR_BASE__: JSON.stringify(`/vendor/ocr-${ocrVersion}`) },
+	define: { __OCR_BASE__: JSON.stringify(`${base}/vendor/ocr-${ocrVersion}`) },
 	plugins: [
 		...lanPlugins,
 		sveltekit({
@@ -38,7 +50,8 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			// Every route is prerendered to static HTML; app routes render on the client.
-			adapter: adapter({ precompress: false, strict: true })
+			adapter: adapter({ precompress: false, strict: true }),
+			paths: { base }
 		})
 	],
 	// The server build only runs at build time to prerender pages. Bundle its

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { renderSVG } from 'uqr';
 	import { createSecret, type RoomState } from '@pagedrop/pairing';
 	import { formatBytes } from '#lib/format.js';
@@ -21,7 +22,7 @@
 
 	onMount(() => {
 		const secret = createSecret();
-		phoneUrl = `${location.origin}/lab/transfer/phone#${secret}`;
+		phoneUrl = `${location.origin}${resolve('/lab/transfer/phone')}#${secret}`;
 		qr = renderSVG(phoneUrl, { border: 2, ecc: 'L' });
 		const lab = {
 			role: 'pc',

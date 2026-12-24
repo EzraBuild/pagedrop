@@ -21,15 +21,17 @@ const SHELL = `shell-${version}`;
 const FILES = 'files';
 const NAVIGATION_TIMEOUT_MS = 3000;
 
-const abs = (path: string) => new URL(path, self.location.origin + '/').pathname;
-const pages = prerendered.map((p) => abs(p.path)).filter((p) => !p.startsWith('/lab'));
+/** Where the site lives, e.g. `/` or `/pagedrop/`: this worker sits at its root. */
+const BASE = new URL('./', self.location.href).pathname;
+/** Build paths are relative to the site's root. */
+const abs = (path: string) =>
+	new URL(path.replace(/^\//, ''), self.location.origin + BASE).pathname;
+const pages = prerendered.map((p) => abs(p.path)).filter((p) => !p.startsWith(`${BASE}lab`));
 const staticFiles = assets.map((a) => abs(a.path));
-const smallStatic = staticFiles.filter((p) => !p.startsWith('/vendor/'));
+const isVendor = (p: string) => p.startsWith(`${BASE}vendor/`);
+const smallStatic = staticFiles.filter((p) => !isVendor(p));
 /** Everything this build can serve from FILES. */
-const cacheable = new Set([
-	...immutable.map((f) => abs(f.path)),
-	...staticFiles.filter((p) => p.startsWith('/vendor/'))
-]);
+const cacheable = new Set([...immutable.map((f) => abs(f.path)), ...staticFiles.filter(isVendor)]);
 
 self.addEventListener('install', (event) => {
 	event.waitUntil(
@@ -94,6 +96,7 @@ self.addEventListener('fetch', (event) => {
 	if (req.method !== 'GET') return;
 	const url = new URL(req.url);
 	if (url.origin !== self.location.origin || url.pathname.startsWith('/signal')) return;
+	if (!url.pathname.startsWith(BASE)) return;
 
 	if (req.mode === 'navigate') {
 		event.respondWith(page(req, url.pathname));

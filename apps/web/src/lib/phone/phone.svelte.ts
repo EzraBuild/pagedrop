@@ -16,11 +16,17 @@ import {
 } from '@pagedrop/pairing';
 import { testOptions } from '#lib/debug.js';
 import { deviceIdFor, deviceLabel } from '#lib/device.js';
+import { pairingAvailable } from '#lib/signal.js';
 import { missingFeatures } from '#lib/support.js';
 import { PhotoError, preparePhoto } from './photo';
 import { PhoneStore, type StoredPage } from './store';
 
-export type PhoneView = GuestState | { s: 'invalid' } | { s: 'unsupported'; missing: string[] };
+export type PhoneView =
+	| GuestState
+	| { s: 'invalid' }
+	| { s: 'unsupported'; missing: string[] }
+	/** The site was built without a pairing server. */
+	| { s: 'no-pairing' };
 
 export type PageStatus = 'waiting' | 'sending' | 'sent' | 'failed';
 
@@ -101,13 +107,19 @@ export class PhoneController {
 
 	/** Capture is possible whenever this phone may still belong to the session. */
 	get canCapture(): boolean {
-		return !['refused', 'ended', 'invalid', 'unsupported', 'error'].includes(this.view.s);
+		return !['refused', 'ended', 'invalid', 'unsupported', 'error', 'no-pairing'].includes(
+			this.view.s
+		);
 	}
 
 	async init(): Promise<void> {
 		const missing = missingFeatures().filter((m) => m !== 'IndexedDB');
 		if (missing.length) {
 			this.view = { s: 'unsupported', missing };
+			return;
+		}
+		if (!pairingAvailable) {
+			this.view = { s: 'no-pairing' };
 			return;
 		}
 		const secret = takeSecret();
