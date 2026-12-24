@@ -16,7 +16,8 @@ Regenerate the GIF after UI changes: `pnpm --filter @pagedrop/web exec playwrigh
 
 - [x] Pick an open-source licence and add `LICENSE` (MIT, 24 Dec 2026).
 - [x] Make the GitHub repo public (24 Dec 2026).
-- [ ] Deploy the signaling worker and the web app (README, "Deploy"). Set `ALLOWED_ORIGINS`. Add the Cloudflare rate-limiting rule.
+- [x] Deploy the web app: https://ezrabuild.github.io/pagedrop/ (GitHub Pages, 24 Dec 2026).
+- [ ] Deploy the signaling worker (README, "Deploy"), set `ALLOWED_ORIGINS` and the repository variable `PUBLIC_SIGNAL_URL`. Until then pairing is off on the live site. Add the Cloudflare rate-limiting rule if there's a domain.
 - [ ] Replace every `<URL>` with the live address.
 - [ ] Do the real-device run (iPhone Safari and Android Chrome, to Chrome, Edge and Firefox). The drafts say it's made for these, not that it was tested on them.
 - [ ] Optional but strong for HN: shoot the 30 real photos and publish the real-photo score next to the synthetic one.
