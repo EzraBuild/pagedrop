@@ -34,7 +34,8 @@ async function webp(page: Page, image: Buffer, width: number, quality = 0.82): P
 test('landing page pictures', async ({ browser }) => {
 	test.setTimeout(240_000);
 	mkdirSync(OUT, { recursive: true });
-	const text = await textPagePhoto(browser);
+	// English only: no Amharic writing on the site.
+	const text = await textPagePhoto(browser, { amharic: false });
 
 	const pcCtx = await browser.newContext({
 		viewport: { width: 1440, height: 900 },

@@ -91,8 +91,15 @@ export const ENGLISH = 'The quick brown fox jumps over the lazy dog';
 /** Tesseract reads this line exactly; ኢትዮጵያ above it often comes out as አትዮጵያ (ኢ and አ look alike). */
 export const AMHARIC = 'ሰላም ለዓለም';
 
-/** A photo of a real A4-shaped page with English and Amharic text, tilted on a dark table. */
-export async function textPagePhoto(browser: Browser): Promise<TestPhoto> {
+/**
+ * A photo of a real A4-shaped page with English and Amharic text, tilted on a
+ * dark table. With `amharic: false` the Amharic lines become English ones: the
+ * landing page's pictures use that, so the site shows no Amharic writing.
+ */
+export async function textPagePhoto(
+	browser: Browser,
+	{ amharic = true }: { amharic?: boolean } = {}
+): Promise<TestPhoto> {
 	const font = readFileSync(
 		require.resolve('@fontsource/noto-sans-ethiopic/files/noto-sans-ethiopic-ethiopic-400-normal.woff2')
 	).toString('base64');
@@ -110,8 +117,13 @@ export async function textPagePhoto(browser: Browser): Promise<TestPhoto> {
 		<h1>Pagedrop export</h1>
 		<p>${ENGLISH}.</p>
 		<p>Invoice number 4821, paid in full.</p>
-		<p class="am" lang="am">ኢትዮጵያ</p>
-		<p class="am" lang="am">${AMHARIC}</p>
+		${
+			amharic
+				? `<p class="am" lang="am">ኢትዮጵያ</p>
+		<p class="am" lang="am">${AMHARIC}</p>`
+				: `<p>Total due: 1,250.00, by 31 January.</p>
+		<p>Thank you for your business.</p>`
+		}
 	</div></body></html>`);
 	await page.evaluate(async () => {
 		await document.fonts.ready;
