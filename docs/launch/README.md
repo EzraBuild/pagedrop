@@ -14,8 +14,8 @@ Regenerate the GIF after UI changes: `pnpm --filter @pagedrop/web exec playwrigh
 
 ## Before posting anything
 
-- [ ] Pick an open-source licence and add `LICENSE`. Until then, "open source" in these drafts and on the landing page isn't true.
-- [ ] Make the GitHub repo public.
+- [x] Pick an open-source licence and add `LICENSE` (MIT, 24 Dec 2026).
+- [x] Make the GitHub repo public (24 Dec 2026).
 - [ ] Deploy the signaling worker and the web app (README, "Deploy"). Set `ALLOWED_ORIGINS`. Add the Cloudflare rate-limiting rule.
 - [ ] Replace every `<URL>` with the live address.
 - [ ] Do the real-device run (iPhone Safari and Android Chrome, to Chrome, Edge and Firefox). The drafts say it's made for these, not that it was tested on them.
