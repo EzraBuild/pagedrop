@@ -7,6 +7,7 @@ import { randomHex } from './bytes';
 import { Emitter } from './emitter';
 import {
 	CloseCode,
+	END_FRAME,
 	type ErrorCode,
 	type PeerInfo,
 	type Role,
@@ -97,6 +98,15 @@ export class RoomClient extends Emitter<RoomEvents> {
 	/** Test hook: close the socket as if the network dropped. The client reconnects. */
 	dropSocket(): void {
 		this.#ws?.close();
+	}
+
+	/**
+	 * Host only: tells the server the session is over, then closes. The server
+	 * closes every socket in the room and refuses new ones (fatal "ended").
+	 */
+	end(): void {
+		if (this.#ws?.readyState === 1) this.#ws.send(END_FRAME);
+		this.close();
 	}
 
 	close(): void {
@@ -211,6 +221,8 @@ function fatalFor(code: number): RoomFatal | null {
 			return 'room-limit';
 		case CloseCode.Expired:
 			return 'expired';
+		case CloseCode.Ended:
+			return 'ended';
 		default:
 			return null;
 	}

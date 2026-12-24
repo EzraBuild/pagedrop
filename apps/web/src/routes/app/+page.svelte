@@ -266,6 +266,8 @@
 							<p class="muted">
 								This session is more than 6 hours old, the most one session lasts.
 							</p>
+						{:else if hs.reason === 'ended'}
+							<p class="muted">This session was ended, in this tab or another one.</p>
 						{:else if hs.reason === 'room-limit'}
 							<p class="muted">
 								This session sent more than 1 GB through the relay, the most one session can.

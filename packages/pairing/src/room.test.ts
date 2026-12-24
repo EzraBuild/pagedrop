@@ -110,6 +110,29 @@ describe('RoomClient', () => {
 		expect(FakeSocket.all).toHaveLength(1);
 	});
 
+	it('stops for good when the PC ended the session', () => {
+		const c = client();
+		const fatal: string[] = [];
+		c.on('fatal', (f) => fatal.push(f));
+		c.connect();
+		FakeSocket.all[0]!.serverClose(4011);
+		vi.advanceTimersByTime(10_000);
+		expect(fatal).toEqual(['ended']);
+		expect(c.state).toBe('closed');
+		expect(FakeSocket.all).toHaveLength(1);
+	});
+
+	it('end() asks the server to end the room, then closes', () => {
+		const c = client();
+		c.connect();
+		const ws = FakeSocket.all[0]!;
+		ws.serverText({ t: 'welcome', you: ME, peers: [] });
+		c.end();
+		expect(ws.sent).toContain('end');
+		expect(ws.readyState).toBe(3);
+		expect(c.state).toBe('closed');
+	});
+
 	it('does not send before the socket is open', () => {
 		const c = client();
 		c.connect();

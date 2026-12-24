@@ -148,6 +148,57 @@ test.describe('clearing pages', () => {
 		await close();
 	});
 
+	test('the phone learns the session ended even when it missed the goodbye', async ({
+		browser,
+		browserName,
+		baseURL
+	}) => {
+		const { pc, url, close } = await openPc(browser, browserName, baseURL);
+		const phoneCtx = await browser.newContext({ viewport: devices['Pixel 7'].viewport });
+		await phoneCtx.addInitScript(() => {
+			try {
+				localStorage.setItem('pagedrop:debug', '1');
+			} catch {
+				// about:blank has no storage
+			}
+		});
+		const phonePage = await phoneCtx.newPage();
+		// The phone's socket to the room server goes through here, so the test can keep it out.
+		let offline = false;
+		await phonePage.routeWebSocket(/\/signal/, (ws) => {
+			if (offline) void ws.close();
+			else ws.connectToServer();
+		});
+		await phonePage.goto(url);
+		await expect(phonePage.getByTestId('phone-status')).toContainText('Connected', {
+			timeout: 20_000
+		});
+		await phonePage.getByTestId('library-input').setInputFiles([pagePhoto(3)]);
+		await expect(processed(pc)).toHaveCount(1, SLOW);
+		await expect(phonePage.getByText('On your PC')).toHaveCount(1, SLOW);
+
+		// The phone loses the room server (the direct link stays up), so the PC's goodbye can't reach it.
+		offline = true;
+		await phonePage.evaluate(() =>
+			(window as unknown as { __pagedrop: { dropSignal: () => void } }).__pagedrop.dropSignal()
+		);
+		await pc.getByRole('button', { name: 'Disconnect phone' }).click();
+		await expect(pc.getByTestId('host-status')).toHaveText('Waiting for your phone');
+		await expect(phonePage.getByTestId('phone-status')).not.toContainText('ended');
+
+		// Back online: the room tells it the PC ended the session.
+		offline = false;
+		await expect(phonePage.getByTestId('phone-status')).toContainText(
+			'Your PC ended this session.',
+			{ timeout: 20_000 }
+		);
+		await expect(phonePage.getByTestId('phone-cleared')).toHaveText(
+			'Your photos were removed from this phone.'
+		);
+		await expect.poll(() => phonePageKeys(phonePage)).toEqual([]);
+		await Promise.all([close(), phoneCtx.close()]);
+	});
+
 	test('a new session sweeps photos no PC can ask for, and keeps the rest', async ({
 		browser,
 		browserName,
