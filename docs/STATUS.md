@@ -35,11 +35,13 @@ After v1:
 
 - #32 Clear pages. The PC has "Clear all pages", with the same 6-second undo as a single delete. The phone deletes its copies too. A delete still in its undo window is saved at once, so a refresh or a closed tab can't bring the pages back. When the PC ends the session, or the room expires, the phone deletes every photo of that session and says so ("Your photos were removed from this phone", plus how many hadn't reached the PC). When the phone opens a new session, it also deletes what older sessions left: everything once their room has closed (6 hours), and sooner if every page reached the PC and no tab still has that session open. Unsent pages of a recent session are kept, because the tab may come back and send them. The PC warns that disconnecting the phone deletes pages still on the way. The test exports, clears, undoes, clears again, then reads both browsers' storage: no page data left.
 - #35 The PC page no longer scrolls sideways by 6 px at 1024 and 390 px (a crosshair poked out).
+- #33 No dark line along a straightened page's edges. Found corners can sit a pixel or two outside the paper, so the outer pixels mixed in the table and shadow removal turned them into a dashed line. Each page now loses 0.4% of its long side on every edge (about 1 mm on A4, at least 2 px). On the synthetic set, 23 of the 34 found pages had dark pixels in their outer 3 px before; none do now. Corner accuracy is unchanged (still 34/36). The landing page's pictures were taken again.
+- #38 and #39: the capture tests use a new pairing code each run (an old room had expired locally), and CI's browser install retry waits for a leftover apt-get instead of failing on its lock.
 
 ## Not done
 
-- v1's 14 issues are built. One follow-up is open:
-  - [#33](https://github.com/EzraBuild/pagedrop/issues/33): straightened pages keep a thin dark line along one or two edges.
+- v1's 14 issues and every follow-up found so far are built.
+- **CI is blocked by GitHub billing** (23 Dec): jobs won't start ("recent account payments have failed or your spending limit needs to be increased"). This repo used about 350 Linux and 27 Windows minutes in December, well under the 2,000 free private-repo minutes, so the account's other private repos probably used the rest. #41 (capture test code) and the #33 PR are waiting on it. Nothing merges without CI.
 - The definition-of-done items only Ezra can do are below: the real-photo score and the real-device run.
 
 ## Risks
@@ -53,6 +55,8 @@ After v1:
 - **Development machine**: slow network and CPU, so measurements that matter come from CI. On GitHub's runner a 12 MP page is found, straightened and cleaned in 0.65-0.71 s (budget 1.5 s), and shows on the PC 0.4-1.0 s after the phone has it (budget 2 s).
 
 ## What Ezra must do
+
+- **Unblock CI**: on GitHub, Settings > Billing and plans. Either fix the payment method or raise the Actions spending limit above $0, or wait for the monthly reset. Making the repo public also makes Actions free, but that waits on the licence.
 
 - **Shoot 30 real test photos** into `testdata/real/` (kept out of git), as JPEG (on iPhone: Settings > Camera > Formats > Most Compatible). Mix dark and light tables, hard shadows, curled pages, receipts (some long), landscape pages, low light.
 - **Run the real-device test** from iPhone Safari and Android Chrome to Chrome, Edge and Firefox on the PC: [spikes/01-transfer.md](spikes/01-transfer.md#real-device-test-ezra).

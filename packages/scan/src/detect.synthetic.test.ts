@@ -8,9 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { detectPage } from './detect';
 import { cornerError, quadIoU } from './geometry';
 import { renderSynthetic, syntheticSet } from './synthetic';
+import { SUCCESS_CORNER_ERROR } from './testing/gate';
 import { writeOverlay } from './testing/jpeg';
-
-export const SUCCESS_CORNER_ERROR = 0.02;
 
 describe('page detection on the synthetic set', () => {
 	it('finds at least 90% of pages', { timeout: 300_000 }, () => {
