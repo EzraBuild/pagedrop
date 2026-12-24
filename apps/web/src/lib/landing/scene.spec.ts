@@ -84,32 +84,37 @@ describe('cells', () => {
 
 	it('keeps every visible cell on the canvas, all through the loop', () => {
 		const c = makeCells();
+		const outside: string[] = [];
 		for (let t = 0; t < LOOP; t += 0.05) {
 			cellsAt(t, c);
 			for (let i = 0; i < CELLS; i++) {
 				if (c.a[i]! < 0.01) continue;
 				const h = c.s[i]! / 2;
-				expect(c.x[i]! - h).toBeGreaterThanOrEqual(0);
-				expect(c.x[i]! + h).toBeLessThanOrEqual(W);
-				expect(c.y[i]! - h).toBeGreaterThanOrEqual(0);
-				expect(c.y[i]! + h).toBeLessThanOrEqual(H);
+				const x = c.x[i]!;
+				const y = c.y[i]!;
+				if (x - h < 0 || x + h > W || y - h < 0 || y + h > H)
+					outside.push(`cell ${i} at t=${t.toFixed(2)}: ${x.toFixed(1)}, ${y.toFixed(1)}`);
 			}
 		}
+		expect(outside.slice(0, 5)).toEqual([]);
 	});
 
 	it('never jumps: each step starts where the last one ended, and the loop joins up', () => {
 		const a = makeCells();
 		const b = makeCells();
 		const joins = [...STEPS.slice(1).map((s) => s.start), LOOP];
+		const jumps: string[] = [];
 		for (const j of joins) {
 			cellsAt(j - 1e-4, a);
 			cellsAt(j + 1e-4, b);
 			for (let i = 0; i < CELLS; i++) {
-				expect(Math.abs(a.a[i]! - b.a[i]!)).toBeLessThan(0.01);
-				if (a.a[i]! < 0.01) continue;
-				expect(Math.hypot(a.x[i]! - b.x[i]!, a.y[i]! - b.y[i]!)).toBeLessThan(0.5);
+				const da = Math.abs(a.a[i]! - b.a[i]!);
+				const dp = Math.hypot(a.x[i]! - b.x[i]!, a.y[i]! - b.y[i]!);
+				if (da >= 0.01 || (a.a[i]! >= 0.01 && dp >= 0.5))
+					jumps.push(`cell ${i} at ${j}: opacity ${da.toFixed(3)}, moved ${dp.toFixed(2)}`);
 			}
 		}
+		expect(jumps.slice(0, 5)).toEqual([]);
 	});
 
 	it('moves smoothly from frame to frame', () => {

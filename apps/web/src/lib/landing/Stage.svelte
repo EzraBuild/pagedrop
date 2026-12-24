@@ -121,7 +121,11 @@
 		fit();
 		const resize = new ResizeObserver(fit);
 		resize.observe(box);
-		const seen = new IntersectionObserver(([e]) => (onScreen = e?.isIntersecting ?? true));
+		// One callback can carry several entries (WebKit sends "not yet" and
+		// "visible" together on load): the last one is the current state.
+		const seen = new IntersectionObserver((entries) => {
+			onScreen = entries.at(-1)?.isIntersecting ?? true;
+		});
 		seen.observe(box);
 		const onVisibility = () => (pageHidden = document.hidden);
 		document.addEventListener('visibilitychange', onVisibility);
@@ -147,6 +151,7 @@
 	data-testid="hero-stage"
 	data-step={step}
 	data-playing={playing}
+	data-running={playing && onScreen && !pageHidden}
 >
 	<p class="visually-hidden">
 		An animation of how Pagedrop works: your phone pairs with your computer by scanning a code,
@@ -232,8 +237,7 @@
 					<span class="fill" style:transform="scaleX({i < step ? 1 : i === step ? progress : 0})"
 					></span>
 				</span>
-				<span class="num">0{i + 1}</span>
-				{s.label}
+				<span class="name"><span class="num">0{i + 1}</span> {s.label}</span>
 			</button>
 		{/each}
 	</div>
@@ -458,7 +462,6 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 7px;
 		height: 46px;
 		padding: 0;
 		border: 0;
@@ -476,6 +479,10 @@
 	}
 	.step.on {
 		color: var(--fg);
+	}
+	.name {
+		display: inline-flex;
+		gap: 7px;
 	}
 	.num {
 		opacity: 0.7;
@@ -531,6 +538,15 @@
 		.toggle {
 			top: 6px;
 			right: 6px;
+		}
+	}
+	/* Narrower stages: tighter labels, so "04 Straighten" keeps some room. */
+	@media (max-width: 1180px) {
+		.step {
+			letter-spacing: 0.02em;
+		}
+		.name {
+			gap: 5px;
 		}
 	}
 	@media (max-width: 480px) {

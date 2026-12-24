@@ -62,8 +62,8 @@
 		let shown = matchMedia('(prefers-reduced-motion: reduce)').matches ? 2 : 0;
 		draw(shown);
 		let raf = 0;
-		const seen = new IntersectionObserver(([e]) => {
-			if (!e?.isIntersecting || shown > 0) return;
+		const seen = new IntersectionObserver((entries) => {
+			if (!entries.at(-1)?.isIntersecting || shown > 0) return;
 			seen.disconnect();
 			let start = 0;
 			const step = (ts: number) => {

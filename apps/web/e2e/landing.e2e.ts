@@ -14,7 +14,9 @@ test.describe('landing hero stage', () => {
 		const stage = page.getByTestId('hero-stage');
 		await expect(stage).toHaveAttribute('data-playing', 'true');
 
-		// Playing: the picture changes.
+		// Playing: the clock runs (the card types) and the picture changes.
+		await expect(stage).toHaveAttribute('data-running', 'true');
+		await expect(page.getByTestId('stage-card')).toContainText('scan /p#');
 		const a = await frame(page);
 		await page.waitForTimeout(400);
 		expect(await frame(page)).not.toBe(a);
@@ -74,11 +76,17 @@ test.describe('landing hero stage', () => {
 			await page.setViewportSize({ width, height: 900 });
 			await page.waitForTimeout(150);
 			expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
-			// The step labels fit their buttons.
-			const clipped = await page
-				.getByTestId('stage-step')
-				.evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length);
-			expect(clipped).toBe(0);
+			// The step labels fit their buttons, with a few pixels to spare for
+			// fonts that render a little wider elsewhere.
+			const tight = await page.getByTestId('stage-step').evaluateAll((els) =>
+				els
+					.map((e) => ({
+						label: e.textContent?.trim(),
+						spare: e.clientWidth - e.querySelector('.name')!.getBoundingClientRect().width
+					}))
+					.filter((x) => x.spare < 6)
+			);
+			expect(tight, `at ${width}px`).toEqual([]);
 		}
 		expect(errors).toEqual([]);
 	});

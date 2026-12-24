@@ -628,10 +628,8 @@ export function cellsAt(t: number, out: Cells, sc: Scene = sceneAt(t)): void {
 			acc *= 1 - k;
 		}
 
-		// Curved paths can bulge past the edge: keep every cell on the canvas.
-		const m = s / 2 + 1;
-		out.x[i] = Math.min(Math.max(x, m), W - m);
-		out.y[i] = Math.min(Math.max(y, m), H - m);
+		out.x[i] = x;
+		out.y[i] = y;
 		out.s[i] = s;
 		out.a[i] = a;
 		out.L[i] = L;
