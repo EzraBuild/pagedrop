@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { asset, resolve } from '$app/paths';
+	import PixelPage from '#lib/landing/PixelPage.svelte';
+	import Stage from '#lib/landing/Stage.svelte';
 	import { pairingAvailable } from '#lib/signal.js';
 	import Mark from '#lib/ui/Mark.svelte';
 	import Plus from '#lib/ui/Plus.svelte';
@@ -174,46 +176,53 @@
 	<main class="frame">
 		<section class="hero" aria-labelledby="hero-title">
 			<Plus pos="tl" /><Plus pos="tr" />
-			<p class="tag mono"><span class="square"></span>Open source · No app · No account</p>
-			<h1 id="hero-title">
-				Scan with your phone. <span class="dim">The PDF lands on your PC.</span>
-			</h1>
-			<p class="lede">
-				Point your phone at a code on your computer and take photos. Each page goes straight to your
-				computer, gets straightened and cleaned up there, and comes out as a searchable PDF, in
-				English or Amharic.
-			</p>
-			<div class="cta">
-				<a class="btn btn-primary" href={app}>Open Pagedrop</a>
-				<a class="btn" href={repo}>Read the code</a>
-			</div>
-			<p class="mono note">Open it on your computer. Your phone joins by scanning the code.</p>
-			{#if !pairingAvailable}
-				<p class="mono note preview" data-testid="preview-note">
-					Preview: pairing isn't live on this site yet, so phones can't connect.
+			<div class="intro">
+				<p class="tag mono"><span class="square"></span>Open source · No app · No account</p>
+				<h1 id="hero-title">
+					Scan with your phone. <span class="dim">The PDF lands on your PC.</span>
+				</h1>
+				<p class="lede">
+					Point your phone at a code on your computer and take photos. Each page goes straight to
+					your computer, gets straightened and cleaned up there, and comes out as a searchable PDF,
+					in English or Amharic.
 				</p>
-			{/if}
+				<div class="cta">
+					<a class="btn btn-primary" href={app}>Open Pagedrop</a>
+					<a class="btn" href={repo}>Read the code</a>
+				</div>
+				<p class="mono note">Open it on your computer. Your phone joins by scanning the code.</p>
+				{#if !pairingAvailable}
+					<p class="mono note preview" data-testid="preview-note">
+						Preview: pairing isn't live on this site yet, so phones can't connect.
+					</p>
+				{/if}
+			</div>
+			<Stage />
+		</section>
 
+		<figure class="real">
+			<figcaption class="label">The real app, on a computer and a phone</figcaption>
 			<div class="shots">
-				<figure class="pc">
+				<div class="pc">
 					<img
 						src={asset('landing/pc.webp')}
 						width="1600"
 						height="1000"
 						alt="Pagedrop on a computer: connected to a phone, six pages straightened and cleaned, with export options below."
-						fetchpriority="high"
+						loading="lazy"
 					/>
-				</figure>
-				<figure class="phone">
+				</div>
+				<div class="phone">
 					<img
 						src={asset('landing/phone.webp')}
 						width="540"
 						height="1200"
 						alt="Pagedrop on the phone: the pages taken so far, each marked On your PC."
+						loading="lazy"
 					/>
-				</figure>
+				</div>
 			</div>
-		</section>
+		</figure>
 
 		<section id="how" class="section" aria-labelledby="how-title">
 			<div class="head">
@@ -343,8 +352,12 @@
 
 		<section class="closing" aria-labelledby="closing-title">
 			<Plus pos="bl" /><Plus pos="br" />
+			<PixelPage />
 			<h2 id="closing-title">Got a stack of paper? <span class="dim">Open Pagedrop.</span></h2>
-			<a class="btn btn-primary" href={app}>Open Pagedrop</a>
+			<div class="cta">
+				<a class="btn btn-primary" href={app}>Open Pagedrop</a>
+				<a class="btn" href={repo}>Read the code</a>
+			</div>
 		</section>
 	</main>
 
@@ -422,8 +435,16 @@
 	}
 	.hero {
 		position: relative;
-		padding: 88px 48px 0;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
 		border-bottom: 1px solid var(--line);
+	}
+	.intro {
+		align-self: center;
+		padding: 72px 40px 72px 48px;
+	}
+	.hero :global(.stage) {
+		border-left: 1px solid var(--line);
 	}
 	.tag {
 		display: inline-flex;
@@ -442,17 +463,16 @@
 	}
 	h1 {
 		margin-top: 28px;
-		max-width: 880px;
-		font-size: clamp(40px, 7vw, 76px);
+		font-size: clamp(40px, 4.4vw, 62px);
 		line-height: 1.02;
-		letter-spacing: -0.04em;
+		letter-spacing: -0.045em;
 		font-weight: 500;
 		text-wrap: balance;
 	}
 	.lede {
 		margin-top: 24px;
-		max-width: 600px;
-		font-size: 18px;
+		max-width: 520px;
+		font-size: 17px;
 		color: var(--muted);
 		text-wrap: pretty;
 	}
@@ -471,13 +491,17 @@
 		margin-top: 6px;
 		color: var(--muted);
 	}
+
+	.real {
+		margin: 0;
+		padding: 0 48px;
+		border-bottom: 1px solid var(--line);
+	}
+	.real figcaption {
+		padding: 20px 0;
+	}
 	.shots {
 		position: relative;
-		margin-top: 64px;
-		padding-bottom: 0;
-	}
-	figure {
-		margin: 0;
 	}
 	img {
 		display: block;
@@ -547,6 +571,9 @@
 	}
 	.steps p {
 		margin-top: 6px;
+	}
+	figure {
+		margin: 0;
 	}
 	.before-after {
 		display: grid;
@@ -673,14 +700,17 @@
 	.closing {
 		position: relative;
 		display: flex;
-		flex-wrap: wrap;
+		flex-direction: column;
 		align-items: center;
-		justify-content: space-between;
-		gap: 24px;
-		padding: 64px 48px;
+		padding: 56px 48px 72px;
+		text-align: center;
 	}
 	.closing h2 {
-		margin: 0;
+		margin: 20px auto 0;
+	}
+	.closing .cta {
+		justify-content: center;
+		margin-top: 28px;
 	}
 
 	.foot {
@@ -694,6 +724,19 @@
 	@media (max-width: 1023px) {
 		nav {
 			display: none;
+		}
+		.hero {
+			grid-template-columns: 1fr;
+		}
+		.intro {
+			padding: 64px 48px 56px;
+		}
+		h1 {
+			font-size: clamp(40px, 7vw, 68px);
+		}
+		.hero :global(.stage) {
+			border-left: none;
+			border-top: 1px solid var(--line);
 		}
 		.how {
 			grid-template-columns: 1fr;
@@ -719,14 +762,14 @@
 		.icon-link {
 			display: none;
 		}
-		.hero {
-			padding: 56px 20px 0;
+		.intro {
+			padding: 48px 20px 44px;
 		}
 		.lede {
 			font-size: 16px;
 		}
-		.shots {
-			margin-top: 44px;
+		.real {
+			padding: 0 20px;
 		}
 		.phone {
 			width: 34%;
@@ -804,7 +847,7 @@
 			border-bottom: 1px solid var(--line);
 		}
 		.closing {
-			padding: 48px 20px;
+			padding: 40px 20px 56px;
 		}
 	}
 </style>
