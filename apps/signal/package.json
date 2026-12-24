@@ -2,6 +2,7 @@
 	"name": "@pagedrop/signal",
 	"version": "0.0.1",
 	"private": true,
+	"license": "MIT",
 	"description": "Signaling and encrypted relay server: one Durable Object per room, forwards sealed messages, stores nothing.",
 	"type": "module",
 	"scripts": {

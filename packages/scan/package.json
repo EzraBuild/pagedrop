@@ -2,6 +2,7 @@
 	"name": "@pagedrop/scan",
 	"version": "0.0.1",
 	"private": true,
+	"license": "MIT",
 	"description": "Page detection, perspective correction and scan clean-up in plain TypeScript. Runs in Web Workers and Node.",
 	"type": "module",
 	"exports": {

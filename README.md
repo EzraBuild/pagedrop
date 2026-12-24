@@ -101,3 +101,11 @@ Pagedrop is two pieces: the signaling worker and the static web app.
 ## Status
 
 See [docs/STATUS.md](docs/STATUS.md) for what's done, what's risky, and what's next.
+
+## Licence
+
+[MIT](LICENSE). Parts that come from elsewhere keep their own licences:
+
+- Geist and Geist Mono fonts (`apps/web/src/lib/assets/fonts/`): SIL Open Font License 1.1, full text in [OFL.txt](apps/web/src/lib/assets/fonts/OFL.txt).
+- The OCR engine ([tesseract.js](https://github.com/naptha/tesseract.js), Apache 2.0) and its English and Amharic data ([tessdata_best](https://github.com/tesseract-ocr/tessdata_best), Apache 2.0) are installed from npm and copied into the build. They aren't in this repository.
+- Libraries installed from npm carry their own licences (pdf-lib: MIT).
