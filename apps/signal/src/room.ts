@@ -6,6 +6,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
 	CloseCode,
+	END_FRAME,
 	MAX_FRAME_BYTES,
 	PEER_ID_BYTES,
 	ROOM_LIFETIME_MS,
@@ -49,6 +50,10 @@ export class Room extends DurableObject<Env> {
 			this.#reject(server, 'bad-request', CloseCode.BadRequest);
 			return new Response(null, { status: 101, webSocket: client });
 		}
+		if (this.ctx.storage.kv.get<boolean>('ended')) {
+			this.#reject(server, 'ended', CloseCode.Ended);
+			return new Response(null, { status: 101, webSocket: client });
+		}
 		if (this.ctx.storage.kv.get<boolean>('expired')) {
 			this.#reject(server, 'expired', CloseCode.Expired);
 			return new Response(null, { status: 101, webSocket: client });
@@ -89,8 +94,13 @@ export class Room extends DurableObject<Env> {
 		return new Response(null, { status: 101, webSocket: client });
 	}
 
-	override webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): void {
-		if (typeof message === 'string') return; // only "ping", answered automatically
+	override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+		if (typeof message === 'string') {
+			// "ping" is answered automatically. "end" from the PC closes the room for good,
+			// so a phone that missed the PC's sealed goodbye still learns the session ended.
+			if (message === END_FRAME && info(ws)?.role === 'host') await this.#end();
+			return;
+		}
 		const sender = info(ws);
 		if (!sender) return;
 		if (message.byteLength <= PEER_ID_BYTES || message.byteLength > MAX_FRAME_BYTES) {
@@ -141,6 +151,18 @@ export class Room extends DurableObject<Env> {
 		for (const ws of this.ctx.getWebSockets()) {
 			send(ws, { t: 'error', code: 'expired' });
 			safeClose(ws, CloseCode.Expired, 'expired');
+		}
+		await this.ctx.storage.setAlarm(Date.now() + FORGET_AFTER_MS);
+	}
+
+	async #end(): Promise<void> {
+		this.ctx.storage.kv.put('ended', true);
+		// Marked expired too, so the alarm below forgets the room instead of expiring it again.
+		this.ctx.storage.kv.put('expired', true);
+		for (const ws of this.ctx.getWebSockets()) {
+			ws.serializeAttachment(null);
+			send(ws, { t: 'error', code: 'ended' });
+			safeClose(ws, CloseCode.Ended, 'ended');
 		}
 		await this.ctx.storage.setAlarm(Date.now() + FORGET_AFTER_MS);
 	}

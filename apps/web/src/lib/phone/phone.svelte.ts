@@ -345,6 +345,7 @@ function exposeDebug(phone: PhoneController): void {
 	}
 	(window as unknown as { __pagedrop: unknown }).__pagedrop = {
 		dropLink: () => phone.session?.dropConnection(),
+		dropSignal: () => phone.session?.dropSignal(),
 		dropAfter: (bytes: number) => (phone.debugDropAt = bytes),
 		drops: () => phone.debugDrops
 	};

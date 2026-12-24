@@ -3,7 +3,8 @@
  *
  * Binary frames carry opaque (already sealed) payloads: the first 8 bytes are a
  * peer ID. Client to server: the destination. Server to client: the sender.
- * Text frames carry server notices as JSON; clients only send "ping".
+ * Text frames carry server notices as JSON; clients only send "ping", and the
+ * host sends END_FRAME when it ends the session.
  */
 import { type Bytes, concat, fromHex, toHex } from './bytes';
 
@@ -21,7 +22,7 @@ export type ServerNotice =
 	| { t: 'gone'; peer: string }
 	| { t: 'error'; code: ErrorCode };
 
-export type ErrorCode = 'room-full' | 'bad-request' | 'room-limit' | 'expired';
+export type ErrorCode = 'room-full' | 'bad-request' | 'room-limit' | 'expired' | 'ended';
 
 /** WebSocket close codes used by the server (4000-4999 is the app range). */
 export const CloseCode = {
@@ -29,8 +30,13 @@ export const CloseCode = {
 	RoomFull: 4003,
 	BadRequest: 4004,
 	RoomLimit: 4008,
-	Expired: 4010
+	Expired: 4010,
+	/** The PC ended the session: the room refuses everyone from now on. */
+	Ended: 4011
 } as const;
+
+/** Text frame from the host: the session is over. */
+export const END_FRAME = 'end';
 
 /**
  * A room closes this long after it was created, and stays closed. The phone

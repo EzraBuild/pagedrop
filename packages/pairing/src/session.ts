@@ -99,7 +99,10 @@ export type HostState =
 	| { s: 'direct-failed'; phone: PhoneInfo }
 	/** Can't reach the signaling server and no direct link is up. */
 	| { s: 'offline'; phone?: PhoneInfo }
-	| { s: 'error'; reason: 'other-tab' | 'room-full' | 'room-limit' | 'bad-request' | 'expired' };
+	| {
+			s: 'error';
+			reason: 'other-tab' | 'room-full' | 'room-limit' | 'bad-request' | 'expired' | 'ended';
+	  };
 
 export interface HostEvents extends Record<string, unknown> {
 	state: HostState;
@@ -196,9 +199,14 @@ export class HostSession extends Emitter<HostEvents> {
 		room.connect();
 	}
 
-	/** Ends the session for the phone too. */
+	/**
+	 * Ends the session for the phone too: a sealed goodbye for the fast path, and
+	 * the room server closes the room for good, so a phone whose socket was down
+	 * for that moment learns it when it reconnects.
+	 */
 	async end(): Promise<void> {
 		if (this.#phonePeer) await this.#secure?.send(this.#phonePeer, { t: 'bye' } satisfies Control);
+		this.#room?.end();
 		this.close();
 	}
 
@@ -447,7 +455,9 @@ export class GuestSession extends Emitter<GuestEvents> {
 				if (this.state.s !== 'connected' || onRelay) this.#set({ s: 'offline' });
 			}
 		});
-		room.on('fatal', (f) => this.#finish({ s: 'error', reason: f }));
+		room.on('fatal', (f) =>
+			this.#finish(f === 'ended' ? { s: 'ended' } : { s: 'error', reason: f })
+		);
 		room.on('join', (p) => {
 			if (p.role !== 'host') return;
 			this.#host = p.id;
@@ -497,6 +507,11 @@ export class GuestSession extends Emitter<GuestEvents> {
 	dropConnection(): void {
 		if (this.#relay) this.#room?.dropSocket();
 		else this.link?.close();
+	}
+
+	/** Test hook: drop the socket to the room server (the direct link stays up). */
+	dropSignal(): void {
+		this.#room?.dropSocket();
 	}
 
 	/** Ask the PC to try the direct link again (e.g. after joining the same Wi-Fi). */
