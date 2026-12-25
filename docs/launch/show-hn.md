@@ -14,7 +14,7 @@
 >
 > - Pages go phone to PC directly. The QR code holds a random key in the URL fragment, so the server never sees it. The signaling server only forwards messages sealed with a key derived from it (HKDF, AES-GCM). If no direct path exists (mobile data, guest Wi-Fi; there's no TURN), it says so and lets you opt into a relay that carries the same sealed messages and stores nothing.
 > - Page detection is about 6 KB of plain TypeScript, not OpenCV.js (3.8 MB). On a synthetic test set that runs in CI, it finds 34 of 36 pages with every corner within 2% of the page diagonal. jscanify's method gets 26/36 and the classic OpenCV contour approach 23/36. The aspect ratio comes from the camera geometry, so A4 comes out as A4. The two misses are curled pages. A real-photo set is next.
-> - OCR is Tesseract (tesseract.js) in a worker, in English and Amharic, served from the same site. The text layer is invisible, so you can search and copy in the PDF.
+> - OCR is Tesseract (tesseract.js) in a worker, served from the same site. The text layer is invisible, so you can search and copy in the PDF.
 > - It works offline after the first visit (except pairing). The first load is about 120 KB, and the OCR engine loads only when you first export text.
 >
 > Code: `<GitHub URL>`. I'd love feedback on photos where it fails to find the page. Those go straight into the test set.

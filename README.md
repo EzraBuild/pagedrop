@@ -3,7 +3,7 @@
 Scan with your phone and the PDF lands on your PC. No app, no account, and your pages go straight from phone to PC.
 
 - **Straight from phone to PC.** Pages travel over a direct, encrypted WebRTC link between your two devices. If a direct link isn't possible (mobile data, guest Wi-Fi), you can choose an end-to-end encrypted relay.
-- **Searchable PDFs, including Amharic.** Text recognition (Tesseract) runs on your computer, in English, Amharic or both.
+- **Searchable PDFs.** Text recognition (Tesseract) runs on your computer as part of the export, so you can search and copy text in the PDF.
 - **Clean scans.** Pages are found, straightened to their real proportions, and cleaned of shadows on your computer. Colour, grayscale, black and white, or original.
 - **Measured quality.** Page finding is tested on a public synthetic set in every build. See [docs/spikes/02-edges.md](docs/spikes/02-edges.md).
 - **Installable and offline.** After the first visit, the computer opens, edits and exports offline. Pairing needs the internet.
@@ -42,7 +42,7 @@ If no direct link forms within 10 seconds, both screens say so and offer two way
 | Pairing | The signaling server sees a room ID derived from the key, sealed setup messages, and your IP addresses. It keeps no messages; a room only stores a byte count and an "expired" flag, deleted a day after it closes | The server, which can't read the messages |
 | Finding a path | Public STUN servers (Cloudflare, Google) | They see your IP address |
 | The relay (opt-in) | Sealed pages through the signaling server; nothing stored | Only your two devices can read them |
-| Downloads | The app (about 120 KB gzipped), and the OCR engine (about 7 MB, Amharic 2.4 MB more) the first time you export text. All from the same site | No CDNs, no analytics, no cookies |
+| Downloads | The app (about 120 KB gzipped), and the OCR engine (about 7 MB, more for a second language) the first time you export text. All from the same site | No CDNs, no analytics, no cookies |
 | Storage | IndexedDB on the PC until you delete a page or clear them all (the phone deletes its copies too). The phone deletes the session's photos when the session ends, and anything an older session left once its room has closed | Only you |
 
 ## Repository
@@ -113,5 +113,5 @@ See [docs/STATUS.md](docs/STATUS.md) for what's done, what's risky, and what's n
 [MIT](LICENSE). Parts that come from elsewhere keep their own licences:
 
 - Geist and Geist Mono fonts (`apps/web/src/lib/assets/fonts/`): SIL Open Font License 1.1, full text in [OFL.txt](apps/web/src/lib/assets/fonts/OFL.txt).
-- The OCR engine ([tesseract.js](https://github.com/naptha/tesseract.js), Apache 2.0) and its English and Amharic data ([tessdata_best](https://github.com/tesseract-ocr/tessdata_best), Apache 2.0) are installed from npm and copied into the build. They aren't in this repository.
+- The OCR engine ([tesseract.js](https://github.com/naptha/tesseract.js), Apache 2.0) and its language data ([tessdata_best](https://github.com/tesseract-ocr/tessdata_best), Apache 2.0) are installed from npm and copied into the build. They aren't in this repository.
 - Libraries installed from npm carry their own licences (pdf-lib: MIT).

@@ -4,7 +4,7 @@
 
 > I made Pagedrop: scan paper with your phone and a searchable PDF lands on your computer.
 >
-> No app, no account. Pages go straight from phone to PC, not through a server. Text in English or Amharic.
+> No app, no account. Pages go straight from phone to PC, not through a server. Text recognition runs on your computer.
 >
 > Free and open source: <URL>
 

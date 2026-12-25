@@ -22,7 +22,7 @@
 
 **Title:** Pagedrop: phone-to-PC document scanner in the browser, peer-to-peer, with OCR (free, open source)
 
-> Pagedrop is a web app. Your computer shows a QR code, your phone scans it, and the photos you take go straight to the computer over WebRTC. There they're straightened (proper A4 or Letter proportions), cleaned of shadows, and exported as a searchable PDF. Text recognition runs locally, in English and Amharic.
+> Pagedrop is a web app. Your computer shows a QR code, your phone scans it, and the photos you take go straight to the computer over WebRTC. There they're straightened (proper A4 or Letter proportions), cleaned of shadows, and exported as a searchable PDF. Text recognition runs locally, in a worker.
 >
 > - No install and no account on either device
 > - The pairing key stays in the link and never reaches the server
