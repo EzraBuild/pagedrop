@@ -27,7 +27,8 @@ interface Frame {
 
 test('launch GIF', async ({ browser }) => {
 	test.setTimeout(300_000);
-	const text = await textPagePhoto(browser);
+	// English only: no Amharic writing in the launch materials.
+	const text = await textPagePhoto(browser, { amharic: false });
 
 	const pcCtx = await browser.newContext({
 		viewport: { width: 1280, height: 800 },
@@ -46,8 +47,24 @@ test('launch GIF', async ({ browser }) => {
 	await pc.mouse.move(0, 0);
 
 	const frames: Frame[] = [];
-	const snap = async (delay: number) =>
-		frames.push({ phone: await phone.screenshot(), pc: await pc.screenshot(), delay });
+	// The PC is shown down to the export buttons: the help note under them
+	// names Amharic, which the launch materials leave out. Fail if it moves up.
+	const PC_SHOWN = 650;
+	const snap = async (delay: number) => {
+		const top = await pc.evaluate(() => {
+			const note = [...document.querySelectorAll('p')].find((p) =>
+				p.textContent?.includes('Text reading runs on this computer')
+			);
+			return note ? note.getBoundingClientRect().top : null;
+		});
+		if (top !== null && top < PC_SHOWN)
+			throw new Error(`The export note is in shot (top ${top}); show less of the PC.`);
+		frames.push({
+			phone: await phone.screenshot(),
+			pc: await pc.screenshot({ clip: { x: 0, y: 0, width: 1280, height: PC_SHOWN } }),
+			delay
+		});
+	};
 	const ready = pc.locator('[data-testid="pc-page"][data-processed="true"]');
 	/** Record frames until `done` is true: the real pace of the app. */
 	const record = async (done: () => boolean | Promise<boolean>, every = 300) => {
@@ -161,7 +178,7 @@ async function compose(stage: Page, f: Frame): Promise<Uint8Array> {
 			ctx.fillText('PHONE', 24, 30);
 			ctx.fillText('PC', 268, 30);
 			frame(await load(`data:image/png;base64,${phone}`), 24, 44, 216);
-			frame(await load(`data:image/png;base64,${pc}`), 268, 44, 668);
+			const pcH = frame(await load(`data:image/png;base64,${pc}`), 268, 44, 668);
 			if (pdf) {
 				const doc = await load(pdf);
 				const w = 250;
@@ -169,7 +186,7 @@ async function compose(stage: Page, f: Frame): Promise<Uint8Array> {
 				const x = 268 + 668 / 2 - w / 2;
 				const y = 60;
 				ctx.fillStyle = 'rgba(5,5,5,0.6)';
-				ctx.fillRect(268, 44, 668, 418);
+				ctx.fillRect(268, 44, 668, pcH);
 				frame(doc, x, y, w);
 				ctx.fillStyle = '#c6f135';
 				ctx.fillText('THE PDF · 2 PAGES · SEARCHABLE TEXT', x, Math.min(H - 16, y + h + 22));

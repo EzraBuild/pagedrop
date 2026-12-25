@@ -8,7 +8,7 @@
 
 **Description** (260 characters max):
 
-> Scan paper with your phone's camera. Each page goes straight to your computer, is straightened and cleaned, and comes out as a searchable PDF, in English or Amharic. No app, no account, open source. Pages go phone to PC directly, not through a server.
+> Scan paper with your phone's camera. Each page goes straight to your computer, is straightened and cleaned, and comes out as a searchable PDF. No app, no account, open source. Pages go phone to PC directly, not through a server.
 
 **Topics:** Productivity, Open Source, Privacy
 
@@ -27,7 +27,7 @@
 > There are other phone-to-PC scanners. What's different here:
 >
 > - **Your pages go directly** from your phone to your computer. The key is in the QR code and never reaches a server. If your networks can't connect directly, you can choose an encrypted relay.
-> - **Searchable PDFs, including Amharic**, with text recognition on your own computer.
+> - **Searchable PDFs**, with text recognition on your own computer, as part of the scan.
 > - **Measured quality**: page finding is tested on a public set of photos in every build.
 > - **Open source**, no account, works offline after the first visit.
 >
