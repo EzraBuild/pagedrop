@@ -67,6 +67,22 @@ test.describe('landing hero stage', () => {
 		await ctx.close();
 	});
 
+	test('mentions no Amharic, in words or in its script', async ({ page }) => {
+		await page.goto('/');
+		const text = await page.evaluate(() =>
+			[
+				document.title,
+				document.body.innerText,
+				...[...document.querySelectorAll('[alt], [aria-label], meta[content]')].map(
+					(e) => e.getAttribute('alt') ?? e.getAttribute('aria-label') ?? e.getAttribute('content')
+				)
+			].join(' ')
+		);
+		expect(text).not.toMatch(/amharic/i);
+		// Ethiopic, Ethiopic Supplement, Extended and Extended-A.
+		expect(text).not.toMatch(/[\u1200-\u139f\u2d80-\u2ddf\uab00-\uab2f]/);
+	});
+
 	test("doesn't scroll sideways and keeps a clean console at each width", async ({ page }) => {
 		const errors: string[] = [];
 		page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
