@@ -35,8 +35,8 @@
 			text: 'Pages travel over a direct, encrypted link between your two devices. No server in between, unless you choose the relay.'
 		},
 		{
-			title: 'Searchable, in Amharic too',
-			text: 'Text recognition runs on your computer, in English, Amharic or both, so you can search and copy text in the PDF.'
+			title: 'Searchable PDFs',
+			text: 'Text recognition runs on your computer as part of the export, so you can search and copy text in the PDF. No separate OCR step.'
 		},
 		{
 			title: 'Measured scan quality',
@@ -78,7 +78,7 @@
 		{
 			what: 'Downloads',
 			where:
-				'This site (about 120 KB to start), and the first time you export searchable text, the text reader: about 7 MB, plus 2.4 MB for Amharic. All from this site. No CDNs, no analytics, no cookies.',
+				'This site (about 120 KB to start), and the first time you export searchable text, the text reader: about 7 MB, more if you add a second language. All from this site. No CDNs, no analytics, no cookies.',
 			who: 'Only this site serves them.'
 		},
 		{
@@ -183,8 +183,7 @@
 				</h1>
 				<p class="lede">
 					Point your phone at a code on your computer and take photos. Each page goes straight to
-					your computer, gets straightened and cleaned up there, and comes out as a searchable PDF,
-					in English or Amharic.
+					your computer, gets straightened and cleaned up there, and comes out as a searchable PDF.
 				</p>
 				<div class="cta">
 					<a class="btn btn-primary" href={app}>Open Pagedrop</a>
